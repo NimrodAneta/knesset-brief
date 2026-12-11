@@ -62,6 +62,9 @@ GLOSSARY = {
 }
 
 
+from .summarize import clean
+
+
 def _israel_now():
     try:
         from zoneinfo import ZoneInfo
@@ -73,7 +76,7 @@ def _israel_now():
 def latest_summary(con, ev):
     r = con.execute("SELECT json FROM summaries WHERE key LIKE ? ORDER BY created_at DESC LIMIT 1",
                     (f'{ev["kind"]}:{ev["entity_id"]}:{ev["date"]}:%',)).fetchone()
-    return json.loads(r["json"]) if r else None
+    return clean(json.loads(r["json"])) if r else None
 
 
 def stage_group(status_id):
@@ -208,7 +211,7 @@ def build(con, out="site"):
         detail = None
         r = con.execute("SELECT json FROM summaries WHERE key LIKE ? ORDER BY created_at DESC LIMIT 1", (f"bill_vote:{b['Id']}:%",)).fetchone()
         if r:
-            detail = json.loads(r["json"])
+            detail = clean(json.loads(r["json"]))
         open(f"{out}/bill/{b['Id']}.html", "w").write(env.get_template("bill.html").render(
             root="../", b=item, group=gname, initiators=inits, docs=sorted(docs, key=lambda d: d["LastUpdatedDate"]),
             history=bill_history(con, b["Id"], vdates), s=detail or {}, final=b["StatusID"] in FINAL,

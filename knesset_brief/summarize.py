@@ -103,6 +103,28 @@ def _call(system, user_blocks):
         raise ValueError(f"invalid JSON ({e.msg} at {e.pos}, stop={msg.stop_reason})")
 
 
+_META = re.compile(r"\bS\d+\b|במקורות|המקורות|קוצר|קטוע|נקטע|המקורות שסופקו|במקורות שסופקו|לא ניתן (היה )?לקבוע|(אינו|אינה|אינם|לא) (מופיע|מופיעה|מופיעים|מצוין|מצוינת|צוין|צוינה) במקורות")
+
+
+def clean(obj):
+    """Remove text about the summarizing work itself: source ids, 'not in the sources' sentences; keep at most 2 short unknowns."""
+    def sentences(t):
+        parts = re.split(r"(?<=[.!?])\s+", t)
+        return " ".join(x for x in parts if not _META.search(x)).strip()
+
+    def walk(x, key=None):
+        if isinstance(x, dict):
+            return {k: (v if k in ("source", "quote", "quotes", "_meta") else walk(v, k)) for k, v in x.items()}
+        if isinstance(x, list):
+            if key == "missing":
+                return [m for m in (str(i).strip() for i in x) if m and not _META.search(m) and not re.search(r"מבוסס|הניתוח|הסיכום", m) and len(m.split()) <= 16][:2]
+            return [walk(i, key) for i in x]
+        if isinstance(x, str):
+            return sentences(x)
+        return x
+    return walk(obj)
+
+
 def _sources_block(sources, labels):
     return "\n\n".join(f"<source id=\"{k}\" title=\"{labels[k]}\">\n{v}\n</source>" for k, v in sources.items())
 
@@ -162,6 +184,7 @@ def summarize(con, ev, cache=True):
         con.commit()
         raise
     out, dropped = _validate(out, sources) if sources else (out, [])
+    out = clean(out)
     out["_meta"] = {"model": MODEL, "prompt_version": PROMPT_VERSION, "sources": labels, "dropped_claims": len(dropped),
                     "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}
     con.execute("INSERT OR REPLACE INTO summaries VALUES(?,?,?,?,?)", (key, MODEL, PROMPT_VERSION, json.dumps(out, ensure_ascii=False), db.now()))
