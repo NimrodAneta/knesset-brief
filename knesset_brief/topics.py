@@ -42,9 +42,16 @@ def classify(con, limit=1000, log=print):
             lines.append(f'{b["Id"]}: {b["Name"].strip()} | {notes}')
         prompt = ("סווג כל הצעת חוק לנושא העיקרי שלה, אחד בלבד, מתוך הרשימה הזו:\n" + "\n".join(TOPICS) +
                   "\n\nהחזר JSON בלבד: {\"<id>\": \"<נושא מהרשימה>\"}\n\n" + "\n".join(lines))
-        msg = client.messages.create(model=MODEL, max_tokens=2000, messages=[{"role": "user", "content": prompt}])
-        text = "".join(x.text for x in msg.content if x.type == "text")
-        out = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+        try:
+            msg = client.messages.create(model=MODEL, max_tokens=4000, messages=[{"role": "user", "content": prompt}])
+            text = "".join(x.text for x in msg.content if x.type == "text")
+            m = re.search(r"\{.*\}", text, re.S)
+            if not m:
+                raise ValueError(f"no JSON (stop={msg.stop_reason}): " + text[:150].replace("\n", " "))
+            out = json.loads(m.group(0))
+        except Exception as e:  # one bad batch must not stop the rest
+            log(f"topics: batch {i // 25 + 1} failed: {type(e).__name__}: {str(e)[:200]}")
+            continue
         for b in batch:
             t = out.get(str(b["Id"]))
             if t in TOPICS:
