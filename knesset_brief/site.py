@@ -142,7 +142,11 @@ def bill_history(con, bill_id, vote_dates):
 def build(con, out="site"):
     knesset = E.current_knesset(con)
     env = Environment(loader=FileSystemLoader(os.path.join(HERE, "templates")), autoescape=select_autoescape(["html"]))
-    env.globals.update(TOPICS=TOPICS, GLOSSARY=GLOSSARY, DAY_STAGES=DAY_STAGES, GOV_STAGES=GOV_STAGES,
+    topics_ready = con.execute("SELECT count(*) FROM sqlite_master WHERE name='topics'").fetchone()[0] and \
+        con.execute("SELECT count(*) FROM topics").fetchone()[0] > 0
+    env.globals.update(topics_ready=topics_ready, here="",
+                       STAGE_LINKS={"קריאה טרומית": "committee", "קריאה ראשונה": "first", "קריאה שנייה ושלישית": "second"},
+                       TOPICS=TOPICS, GLOSSARY=GLOSSARY, DAY_STAGES=DAY_STAGES, GOV_STAGES=GOV_STAGES,
                        built=dt.datetime.now().strftime("%d.%m.%Y %H:%M"))
     if os.path.exists(out):
         shutil.rmtree(out)
@@ -170,12 +174,12 @@ def build(con, out="site"):
         ctx = dict(day=day, heb=heb_date(day), cards=cards, sessions=sessions, cancelled=cancelled, published=published,
                    counts=counts, topic_counts=topic_counts, intro=intro,
                    prev=days[i - 1] if i else None, next=days[i + 1] if i + 1 < len(days) else None)
-        page = env.get_template("day.html").render(root="../", **ctx)
+        page = env.get_template("day.html").render(root="../", here=f"{day}.html", **ctx)
         open(f"{out}/day/{day}.html", "w").write(page)
         if cards or sessions or published:
             archive.append(dict(day=day, heb=heb_date(day), intro=intro))
         if i == len(days) - 1:
-            open(f"{out}/index.html", "w").write(env.get_template("day.html").render(root="", is_index=True, **ctx))
+            open(f"{out}/index.html", "w").write(env.get_template("day.html").render(root="", here="index.html", is_index=True, **ctx))
     open(f"{out}/archive.html", "w").write(env.get_template("archive.html").render(root="", days=list(reversed(archive))))
 
     # ---- bill pages + active list + search index

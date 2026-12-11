@@ -61,6 +61,10 @@ if (tabs.length) { tabs.forEach(t => t.addEventListener('click', () => showTab(t
 const sel = $('#topicSel');
 sel && sel.addEventListener('change', () => $$('.agrp .rowlink').forEach(a => a.hidden = !!sel.value && a.dataset.topic !== sel.value));
 
+// active bills: open and scroll to the group named in the address (#committee, #first...)
+const grp = location.hash && document.getElementById(location.hash.slice(1));
+if (grp && grp.tagName === 'DETAILS') { grp.open = true; grp.scrollIntoView(); }
+
 // search
 const norm = s => (s || '').replace(/[״"׳']/g, '').replace(/[-–־]/g, ' ').replace(/\s+/g, ' ').trim();
 let INDEX = null;

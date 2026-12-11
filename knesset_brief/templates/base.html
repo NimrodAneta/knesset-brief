@@ -27,15 +27,17 @@
     <a class="navlink {% if is_index %}on{% endif %}" href="{{ root }}index.html">היום</a>
     <a class="navlink" href="{{ root }}archive.html">ארכיון סקירות</a>
     <a class="navlink" href="{{ root }}active.html">הצעות חוק פעילות</a>
-    <div class="sect"><i class="dot k"></i>הכנסת</div>
+    <div class="sect"><i class="dot k"></i>הכנסת{% if counts is defined %} · פעילות ביום הזה{% endif %}</div>
     {% for name, desc in DAY_STAGES %}
     <details class="grp">
       <summary><span>{{ name }}</span>{% if counts is defined %}<b>{{ counts.get(name, 0) }}</b>{% endif %}</summary>
       <p class="gdesc">{{ desc }}</p>
-      <a class="sub strong" href="{{ root }}index.html#f={{ name }}">הכול</a>
+      <a class="sub strong" href="{{ here or (root ~ 'index.html') }}#f={{ name }}">הכול{% if counts is defined %}<b>{{ counts.get(name, 0) }}</b>{% endif %}</a>
       {% for t in TOPICS %}{% set n = topic_counts.get(name, {}).get(t, 0) if topic_counts is defined else 0 %}
-      <a class="sub {% if not n %}zero{% endif %}" href="{{ root }}index.html#f={{ name }}|{{ t }}">{{ t }}<b>{{ n if n else '(0)' }}</b></a>
+      <a class="sub {% if not n %}zero{% endif %}" href="{{ here or (root ~ 'index.html') }}#f={{ name }}|{{ t }}">{{ t }}<b>{{ n if n else ('(0)' if topics_ready else '—') }}</b></a>
       {% endfor %}
+      {% if not topics_ready %}<p class="gdesc">הסיווג לנושאים עוד לא הופעל, ולכן אין כאן מספרים.</p>{% endif %}
+      {% if STAGE_LINKS.get(name) %}<a class="sub all" href="{{ root }}active.html#{{ STAGE_LINKS[name] }}">כל ההצעות הפעילות בשלב הזה ←</a>{% endif %}
     </details>
     {% endfor %}
     <div class="sect"><i class="dot g"></i>הממשלה</div>
