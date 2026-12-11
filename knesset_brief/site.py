@@ -62,6 +62,14 @@ GLOSSARY = {
 }
 
 
+def _israel_now():
+    try:
+        from zoneinfo import ZoneInfo
+        return dt.datetime.now(ZoneInfo("Asia/Jerusalem"))
+    except Exception:
+        return dt.datetime.now()
+
+
 def latest_summary(con, ev):
     r = con.execute("SELECT json FROM summaries WHERE key LIKE ? ORDER BY created_at DESC LIMIT 1",
                     (f'{ev["kind"]}:{ev["entity_id"]}:{ev["date"]}:%',)).fetchone()
@@ -116,7 +124,7 @@ def days_with_activity(con, knesset):
                 if d["GroupTypeID"] in (23, 106, 85):
                     dates.add(d["LastUpdatedDate"][:10])
     start = min((b["LastUpdatedDate"][:10] for b in db.all_of(con, "KNS_Bill")), default="2000-01-01")
-    today = dt.date.today().isoformat()
+    today = _israel_now().date().isoformat()
     return sorted(d for d in dates if d and start <= d <= today)
 
 
@@ -147,7 +155,7 @@ def build(con, out="site"):
     env.globals.update(topics_ready=topics_ready, here="",
                        STAGE_LINKS={"קריאה טרומית": "committee", "קריאה ראשונה": "first", "קריאה שנייה ושלישית": "second"},
                        TOPICS=TOPICS, GLOSSARY=GLOSSARY, DAY_STAGES=DAY_STAGES, GOV_STAGES=GOV_STAGES,
-                       built=dt.datetime.now().strftime("%d.%m.%Y %H:%M"))
+                       built=_israel_now().strftime("%d.%m.%Y %H:%M"))
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(f"{out}/day"); os.makedirs(f"{out}/bill"); os.makedirs(f"{out}/assets")

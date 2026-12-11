@@ -46,6 +46,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .gl>summary{min-height:36px;display:flex;align-items:center;padding:0 12px;color:var(--soft);font-size:15px}
 .gl p{margin:0 12px 8px;padding:10px 12px;background:var(--bg);border-radius:8px;font-size:13.5px;color:var(--soft)}
 
+.stale{margin:0;padding:10px 14px;border-radius:12px;background:var(--accbg);color:var(--ink);font-size:15px}
 .tagline{margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--head);color:var(--soft);font-size:15px}
 .tagline button{border:0;background:none;color:var(--acc);font-weight:700;cursor:pointer;padding:0;min-height:28px}
 .dayhead .daynav{display:flex;gap:18px;margin-top:8px;font-size:15px}

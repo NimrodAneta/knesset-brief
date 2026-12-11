@@ -65,6 +65,17 @@ sel && sel.addEventListener('change', () => $$('.agrp .rowlink').forEach(a => a.
 const grp = location.hash && document.getElementById(location.hash.slice(1));
 if (grp && grp.tagName === 'DETAILS') { grp.open = true; grp.scrollIntoView(); }
 
+// main page: say when the latest brief is not from today (Israel time)
+const stale = $('#stale');
+if (stale) {
+  let today = '';
+  try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()); } catch (e) {}
+  if (today && today > stale.dataset.day) {
+    stale.textContent = 'מוצגת הסקירה האחרונה, מ' + stale.dataset.heb + '. מאז לא נרשמה פעילות חדשה במאגרי הכנסת (בדיקה אחרונה: ' + document.body.dataset.built + ').';
+    stale.hidden = false;
+  }
+}
+
 // search
 const norm = s => (s || '').replace(/[״"׳']/g, '').replace(/[-–־]/g, ' ').replace(/\s+/g, ' ').trim();
 let INDEX = null;

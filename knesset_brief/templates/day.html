@@ -2,6 +2,7 @@
 {% block title %}סקירת הכנסת – {{ heb }}{% endblock %}
 {% block main %}
 {% if is_index %}<p class="tagline">סקירה יומית של הכנסת מהמקורות הרשמיים: קצרה, מסבירה ובלי לקחת צד. <button type="button" data-how>למה ואיך?</button></p>{% endif %}
+{% if is_index %}<p class="stale" id="stale" data-day="{{ day }}" data-heb="{{ heb }}" hidden></p>{% endif %}
 <div class="dayhead">
   <div class="mut">{{ heb }}</div>
   <h1>{% if is_index %}הסקירה האחרונה{% else %}סקירה יומית{% endif %}</h1>
