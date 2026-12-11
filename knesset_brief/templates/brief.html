@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סקירה יומית של הכנסת – {{ heb_date }}</title>
+<meta name="claude:search" content="סקירה יומית על פעילות הכנסת בעברית: כרטיסים קצרים לכל אירוע של היום, עם ניתוח מפורט לאירועים מרכזיים. כל פריט מסומן כמקור רשמי או כסיכום AI.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sober parliamentary bulletin, newspaper-desk calm, no adjectives.
+   IDEA: the Knesset's own printed "רשומות" page: ruled columns, a stamp for source.
+   PICTURE: the bill's legislative track, stage by stage, with the day's step lit.
+   COLOUR and TYPE: white / ink, Knesset blue lead, slate support, one amber for AI. Frank Ruhl Libre + Heebo.
+   LAYOUT: masthead band, digest, then events as articles; tables in rows that stack on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f151c);--ink:light-dark(#141414,#e9edf2);--mut:light-dark(#5b6470,#9aa5b2);--rule:light-dark(#d9dee5,#28323d);--blue:light-dark(#1d4f91,#7fb0ef);--pale:light-dark(#eaf0f7,#16212d);--ai:light-dark(#8a5a00,#f0bd5c);--aibg:light-dark(#fdf4e2,#2a2010)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Frank Ruhl Libre",Georgia,serif;line-height:1.15;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.wrap{max-width:1000px;margin:0 auto}
+a{color:var(--blue)}.mut{color:var(--mut);font-size:14px}
+.tag{display:inline-block;font-size:13px;font-weight:500;padding:1px 9px;border-radius:3px;border:1px solid var(--blue);color:var(--blue);white-space:nowrap;vertical-align:2px}
+.tag.ai{border-color:var(--ai);color:var(--ai);background:var(--aibg)}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+{% macro tag(ai) %}{% if ai %}<span class="tag ai">סיכום AI</span>{% else %}<span class="tag">רשמי</span>{% endif %}{% endmacro %}
+{% macro quotes(qs) %}{% if qs %}<p class="mut">{% for q in qs %}«{{ q.text }}» ({{ q.source }}){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}{% endmacro %}
+</head>
+<body>
+<style>
+.mast{background:var(--blue);color:#fff}.mast .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+.mast h1{font-size:clamp(32px,5vw,48px)}.mast p{margin:6px 0 0;opacity:.9}
+.draft{border:1px solid #fff9;padding:4px 12px;border-radius:3px;font-size:14px}
+</style>
+<style>
+.day h2.sec{font-size:20px;margin:0 0 14px;color:var(--mut);font-family:Heebo,Arial,sans-serif;font-weight:500}
+.cards{display:grid;gap:16px}
+.card{border:1px solid var(--rule);border-inline-start:4px solid var(--blue);border-radius:4px;padding:18px 20px;background:var(--bg)}
+.card.major{border-inline-start-width:8px}
+.card .k{font-size:13px;color:var(--blue);font-weight:700}
+.card h3{font-size:clamp(21px,2.6vw,26px);margin:6px 0 8px}
+.card p{margin:0 0 8px;max-width:70ch}
+.card .meta{font-size:14px;color:var(--mut)}
+.card a.more{display:inline-block;margin-top:6px;font-weight:700;min-height:44px;line-height:44px;text-decoration:none}
+.card details{margin-top:4px}.card summary{cursor:pointer;color:var(--blue);font-weight:500;min-height:44px;line-height:44px}
+.card details ul{margin:0;padding-inline-start:1.2em;max-width:68ch}
+.empty{color:var(--mut);border:1px dashed var(--rule);border-radius:4px;padding:14px 18px;font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-size:14px;color:var(--mut)}
+.back{display:inline-block;margin-bottom:8px;font-weight:700;min-height:44px;line-height:44px;text-decoration:none}
+</style>
+<style>.qa{background:var(--pale)}.qa h2{font-size:24px;margin-bottom:10px}.qa ul{margin:0;padding-inline-start:1.2em;display:grid;gap:8px;max-width:75ch}</style>
+<style>
+.ev h2{font-size:clamp(26px,3.6vw,38px);margin:10px 0 8px}.kicker{color:var(--blue);font-weight:700;font-size:14px}
+.ev h3{font-size:21px;margin:34px 0 10px;padding-top:14px;border-top:1px solid var(--rule);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ev p{max-width:68ch}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:26px 0 8px;position:relative}
+.track::before{content:"";position:absolute;top:13px;inset-inline:10%;height:3px;background:var(--blue)}
+.st{text-align:center;position:relative;padding:0 4px}.st i{display:block;width:28px;height:28px;margin:0 auto 8px;border-radius:50%;background:var(--bg);border:3px solid var(--blue)}
+.st.now i{background:var(--blue);box-shadow:0 0 0 6px var(--pale)}.st b{display:block;font-size:15px}.st span{font-size:13px;color:var(--mut);white-space:nowrap}
+@media(max-width:600px){.track{grid-template-columns:1fr;gap:14px}.track::before{top:0;bottom:0;inset-inline:auto;inset-inline-start:13px;width:3px;height:auto}.st{display:grid;grid-template-columns:28px 1fr;gap:0 12px;text-align:start}.st i{margin:0;grid-row:span 2}}
+.votes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:14px 0}
+.vote{border:1px solid var(--rule);border-radius:4px;padding:14px 16px}.vote h4{margin:0 0 8px;font-size:16px}
+.bar{display:flex;height:12px;border-radius:2px;overflow:hidden;margin:8px 0 4px;background:var(--rule)}.bar .y{background:var(--blue)}.bar .n{background:var(--mut)}
+.num{display:flex;justify-content:space-between;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}th,td{padding:10px 8px;text-align:start;vertical-align:top;border-bottom:1px solid var(--rule)}thead th{background:var(--pale);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.side{background:var(--pale);border-radius:4px;padding:16px 18px}.side h4{margin:0 0 8px;font-size:16px}.side ul{margin:0;padding-inline-start:1.1em;display:grid;gap:7px}
+.note{border-inline-start:3px solid var(--ai);background:var(--aibg);padding:10px 14px;font-size:15px;margin:14px 0;max-width:72ch}
+</style>
+<header class="band mast"><div class="wrap">
+  <div><p>סקירה יומית · הכנסת</p><h1>{{ heb_date }}</h1></div>
+  <span class="draft">{% if ai_on %}הופק אוטומטית{% else %}נתונים רשמיים בלבד · ללא סיכומי AI{% endif %}</span>
+</div></header>
+<div id="day">
+<section class="band day"><div class="wrap">
+  {% if ai_errors %}<div class="note">סיכומי AI לא הופקו ל-{{ ai_errors|length }} אירועים (למשל בגלל תקרת הוצאה או תקלה זמנית). הכרטיסים שלהם מוצגים מהנתונים הרשמיים בלבד, והם יושלמו בריצה הבאה.</div>{% endif %}
+  <h2 class="sec">{{ cards|length }} אירועים · ממוינים לפי חשיבות</h2>
+  {% if not cards %}<div class="empty">לא נרשמו היום הצבעות במליאה או החלטות ועדה.</div>{% endif %}
+  <div class="cards">
+  {% for c in cards %}
+    <article class="card{% if c.ev.importance >= 70 %} major{% endif %}">
+      <div class="k">{{ c.kicker }}</div>
+      <h3>{{ c.title }}</h3>
+      <p>{{ c.summary }}</p>
+      {% if c.s.details %}<details><summary>פרטי ההחלטה</summary><ul>{% for d in c.s.details %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}
+      <div class="meta">{{ tag(False) }}{% if c.ai %} {{ tag(True) }}{% endif %}{% for n in c.ev.notes %} · {{ n }}{% endfor %}
+        {% for src in c.ev.sources[:3] %} · <a href="{{ src.url }}">{{ src.label }}</a>{% endfor %}</div>
+      {% if c.s.detail %}<a class="more" href="#{{ c.id }}">לניתוח המלא ←</a>{% endif %}
+    </article>
+  {% endfor %}
+  </div>
+  {% if more_sessions %}
+  <h2 class="sec" style="margin-top:30px">ישיבות ועדה נוספות</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>ועדה</th><th>נושא</th><th>מסמכים</th></tr></thead><tbody>
+  {% for m in more_sessions %}<tr><td>{{ m.ev.facts.committee }}{% if m.ev.facts.confidential %} (חסויה){% endif %}</td><td>{{ m.ev.facts["items"]|join("; ") or "—" }}</td><td>{% for d in m.ev.facts.documents %}<a href="{{ d.url }}">{{ d.type }}</a> {% else %}פרוטוקול טרם פורסם{% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% if cancelled %}<p class="mut">ישיבות שבוטלו: {% for m in cancelled %}{{ m.ev.facts.committee }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+  <h2 class="sec" style="margin-top:30px">פורסם היום</h2>
+  {% for p in published %}
+    <article class="card"><div class="k">{{ p.kicker }} · {{ p.ev.facts.doc_type }}</div><h3>{{ p.title }}</h3><p>{{ p.summary }}</p>
+      {% if p.s.get("items") %}<details><summary>מה עלה בדיון</summary><ul>{% for it in p.s.get("items") %}<li><b>{{ it.type }}</b>{% if it.who %} · {{ it.who }}{% endif %}: {{ it.text }}</li>{% endfor %}</ul></details>{% endif %}
+      <div class="meta">{{ tag(False) }}{% if p.ai %} {{ tag(True) }}{% endif %} · <a href="{{ p.ev.facts.url }}">למסמך</a></div></article>
+  {% else %}<div class="empty">לא פורסמו היום פרוטוקולים או החלטות של דיונים קודמים.</div>{% endfor %}
+  <div class="legend"><span><span class="tag">רשמי</span> נתון שנלקח ישירות ממאגרי הכנסת או ממסמך רשמי</span><span><span class="tag ai">סיכום AI</span> ניסוח או סיכום שנכתב על ידי המערכת, עם הפניה למקור</span></div>
+  <p class="mut">הופק {{ generated }} ממאגר OData של הכנסת.{% if ai_on %} סיכומים: {{ tokens[0] }} טוקנים בקלט, {{ tokens[1] }} בפלט.{% endif %}</p>
+</div></section>
+</div>
+{% for c in details %}{% set d = c.s.detail %}
+<div id="{{ c.id }}" class="detail" hidden><article class="band ev"><div class="wrap">
+  <a class="back" href="#">→ חזרה לסקירה היומית</a>
+  <div class="kicker">{{ c.kicker }}</div>
+  <h2>{{ c.title }}</h2>
+  <p class="mut">{{ c.ev.facts.subtype }}{% if c.ev.facts.private_number %} · פ/{{ c.ev.facts.private_number }}{% endif %} · יוזמים: {{ c.ev.facts.initiators|join(", ") }}</p>
+  <h3>מה קרה {{ tag(False) }}</h3>
+  <div class="votes"><div class="vote"><h4>תוצאת ההצבעה</h4>{% set t = c.ev.facts.yes + c.ev.facts.no %}
+    <div class="bar"><span class="y" style="width:{{ (100*c.ev.facts.yes/t)|round(1) if t else 0 }}%"></span><span class="n" style="width:{{ (100*c.ev.facts.no/t)|round(1) if t else 0 }}%"></span></div>
+    <div class="num"><span>{{ c.ev.facts.yes }} בעד</span><span>{{ c.ev.facts.no }} נגד</span></div></div>
+  {% for r in c.ev.facts.clause_results %}<div class="vote"><h4>{{ r.subject }}</h4><div class="num"><span>{{ r.yes }} בעד</span><span>{{ r.no }} נגד</span></div></div>{% endfor %}</div>
+  {% for n in c.ev.notes %}<div class="note">{{ n }}</div>{% endfor %}
+  {% set late = c.s._meta.sources.values()|select("search", "אחרי האירוע")|list %}
+  {% if late %}<div class="note"><b>עודכן לאחר האירוע:</b> חלק מהניתוח מבוסס על {{ late|length }} פרוטוקולים שפורסמו אחרי {{ c.ev.date }}. הכרטיס בסקירה היומית נכתב רק לפי מה שהיה מפורסם באותו יום.</div>{% endif %}
+  {% if d.what_law_says and d.what_law_says.text %}<h3>{% if c.ev.stage == "קריאה טרומית" %}מה ההצעה קובעת{% else %}מה החוק קובע{% endif %} {{ tag(True) }}</h3><p>{{ d.what_law_says.text }}</p>{{ quotes(d.what_law_says.quotes) }}{% endif %}
+  {% if d.purpose and d.purpose.text %}<h3>{% if c.ev.stage == "קריאה טרומית" %}מטרת החוק לפי המציעים{% else %}מטרת החוק לפי דברי ההסבר{% endif %} {{ tag(True) }}</h3><p>{{ d.purpose.text }}</p>{{ quotes(d.purpose.quotes) }}<p class="mut">סיכום של עמדת היוזמים כפי שנוסחה בדברי ההסבר, ולא קביעה של המערכת.</p>{% endif %}
+  {% if d.what_changes and d.what_changes.rows %}<h3>מה משתנה בפועל {{ tag(True) }}</h3><p>{{ d.what_changes.intro }}</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>נושא</th><th>לפני</th><th>אחרי</th></tr></thead><tbody>
+    {% for r in d.what_changes.rows %}<tr><td>{{ r.topic }}</td><td>{{ r.before }}</td><td>{{ r.after }}</td></tr>{% endfor %}</tbody></table></div>{{ quotes(d.what_changes.quotes) }}{% endif %}
+  {% if d.implications and (d.implications.side_a.points or d.implications.side_b.points) %}
+    <h3>השלכות אפשריות {{ tag(True) }}</h3>
+    <p class="mut">{% if d.implications.basis == "legal_advisor" %}מבוסס על סקירת הייעוץ המשפטי לוועדה.{% elif d.implications.basis == "debate" %}מבוסס על הטיעונים שהועלו בדיונים.{% else %}ניתוח של המערכת, ללא מקור רשמי שסוקר את הטיעונים.{% endif %}</p>
+    <div class="cols">{% for side in [d.implications.side_a, d.implications.side_b] %}<div class="side"><h4>{{ side.label }}</h4><ul>
+      {% for p in side.points %}<li>{{ p.text }}{% if p.attributed_to %} <span class="mut">({{ p.attributed_to }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endfor %}</div>{% endif %}
+  {% for n in d.process_notes or [] %}<p><b>הערה על ההליך:</b> {{ n.text }}</p>{% endfor %}
+  {% if d.next_steps %}<h3>מה צפוי בהמשך {{ tag(True) }}</h3><p>{{ d.next_steps }}</p>{% endif %}
+  {% if c.ev.stage == "קריאה טרומית" %}<p class="mut">בקריאה טרומית המקור היחיד הוא ההצעה ודברי ההסבר של המציעים, ולכן העמוד לא כולל ניתוח השלכות. ניתוח כזה יתווסף אם ההצעה תתקדם לקריאה ראשונה, על בסיס הדיונים בוועדה.</p>{% endif %}
+  {% if d.missing %}<div class="note"><b>מה לא ניתן היה לקבוע מהמקורות:</b> {{ d.missing|join("; ") }}</div>{% endif %}
+  <p class="mut">מקורות: {% for k, v in c.s._meta.sources.items() %}{{ k }} – {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% if c.s._meta.dropped_claims %} · {{ c.s._meta.dropped_claims }} טענות נפסלו כי הציטוט שלהן לא נמצא במקור.{% endif %}</p>
+</div></article></div>
+{% endfor %}
+<script>{
+const day=document.getElementById('day');
+const route=()=>{const id=location.hash.slice(1);let shown=false;
+  for(const el of document.querySelectorAll('.detail')){const on=el.id===id;el.hidden=!on;shown=shown||on}
+  day.hidden=shown;window.scrollTo(0,0)};
+addEventListener('hashchange',route);route();
+}</script>
+</body>
+</html>
