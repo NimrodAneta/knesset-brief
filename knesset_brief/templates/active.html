@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}הצעות חוק פעילות – סקירת הכנסת{% endblock %}
+{% block main %}
+<h1>הצעות חוק פעילות</h1>
+<p class="lead">כל ההצעות בכנסת הנוכחית שעדיין בהליך, לפי שלב, מהעדכון האחרון לישן.</p>
+<label class="fsel"><span>נושא</span><select id="topicSel"><option value="">כל הנושאים</option>{% for t in TOPICS %}<option>{{ t }}</option>{% endfor %}<option>לא סווג</option></select></label>
+{% for key, name, desc, items in groups %}{% if items %}
+<details class="agrp" {% if loop.index > 1 %}open{% endif %}>
+  <summary><span>{{ name }}</span><b>{{ items|length }}</b></summary>
+  <p class="gdesc">{{ desc }}</p>
+  <div class="stack">
+  {% for b in items[:300] %}<a class="rowlink" data-topic="{{ b.topic }}" href="{{ root }}bill/{{ b.id }}.html"><b>{{ b.name }}</b><span class="mut sm">{% if b.num %}פ/{{ b.num }} · {% endif %}{{ b.status }} · עודכן {{ b.updated }}{% if b.topic != 'לא סווג' %} · {{ b.topic }}{% endif %}</span></a>{% endfor %}
+  {% if items|length > 300 %}<p class="mut sm">מוצגות 300 הראשונות. אפשר לחפש הצעה מסוימת בשורת החיפוש.</p>{% endif %}
+  </div>
+</details>
+{% endif %}{% endfor %}
+{% endblock %}

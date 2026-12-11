@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}סקירת הכנסת – {{ heb }}{% endblock %}
+{% block main %}
+<div class="dayhead">
+  <div class="mut">{{ heb }}</div>
+  <h1>{% if is_index %}הסקירה האחרונה{% else %}סקירה יומית{% endif %}</h1>
+  <p class="lead">{{ intro }}</p>
+  <div class="daynav">{% if prev %}<a href="{{ root }}day/{{ prev }}.html">→ יום קודם</a>{% endif %}{% if next %}<a href="{{ root }}day/{{ next }}.html">יום הבא ←</a>{% endif %}</div>
+</div>
+<div class="seg" role="tablist" aria-label="מקור">
+  <button type="button" role="tab" aria-selected="true" data-src="all">הכול</button>
+  <button type="button" role="tab" aria-selected="false" data-src="k">הכנסת</button>
+  <button type="button" role="tab" aria-selected="false" data-src="g">הממשלה</button>
+</div>
+<div id="filterNote" class="fnote" hidden><span></span> <a href="#">ניקוי סינון</a></div>
+<section data-src="k" class="stack">
+  <div class="sect"><i class="dot k"></i>הכנסת</div>
+  {% for c in cards %}
+  <article class="card {% if c.importance >= 70 %}major{% endif %}" data-group="{{ c.group }}" data-topic="{{ c.topic }}">
+    <div class="chips">
+      <button type="button" class="chip st" data-term="{{ c.stage }}">{{ c.stage }} <span aria-hidden="true">ⓘ</span></button>
+      {% if c.result %}<span class="chip {{ 'ok' if c.ok else 'no' }}">{{ c.result }}</span>{% endif %}
+      {% if c.kind %}<button type="button" class="chip line" data-term="{{ c.kind }}">{{ c.kind }} <span aria-hidden="true">ⓘ</span></button>{% endif %}
+      {% if c.topic and c.topic != "לא סווג" %}<span class="mut sm">{{ c.topic }}</span>{% endif %}
+    </div>
+    <div class="tip" hidden></div>
+    <h2>{{ c.title }}</h2>
+    <p>{{ c.summary }}</p>
+    <div class="meta">
+      {% if c.link %}<a class="more" href="{{ root }}{{ c.link }}">לעמוד ההצעה ←</a>{% endif %}
+      <span class="tag off">רשמי</span>{% if c.ai %} <span class="tag ai">סיכום AI</span>{% endif %}
+      {% for n in c.notes %}<span class="mut sm">{{ n }}</span>{% endfor %}
+    </div>
+  </article>
+  {% else %}
+  <div class="empty">לא נרשמו הצבעות על הצעות חוק במליאה ביום הזה.</div>
+  {% endfor %}
+  {% if sessions %}
+  <section class="box" data-group="ועדות">
+    <h2 class="h3">ישיבות ועדה</h2>
+    {% for s in sessions %}
+    <div class="row2"><span><b>{{ s.facts.committee }}</b>{% if s.facts.confidential %} (חסויה){% endif %} · {{ s.facts["items"]|join("; ") or "ללא סדר יום מפורסם" }}</span>
+      <span class="mut sm">{% for d in s.facts.documents %}<a href="{{ d.url }}">{{ d.type }}</a> {% else %}פרוטוקול טרם פורסם{% endfor %}</span></div>
+    {% endfor %}
+    {% if cancelled %}<p class="mut sm">בוטלו: {% for s in cancelled %}{{ s.facts.committee }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if published %}
+  <section class="box" data-group="פרוטוקולים שפורסמו">
+    <h2 class="h3">פורסם היום</h2>
+    {% for p in published %}<div class="row2"><span>{{ p.title }}</span><a class="sm" href="{{ p.link }}">למסמך</a></div>{% endfor %}
+  </section>
+  {% endif %}
+</section>
+<section data-src="g" class="stack">
+  <div class="sect"><i class="dot g"></i>הממשלה</div>
+  <div class="empty gov"><b>החלטות ממשלה, תזכירי חוק וועדת השרים לחקיקה</b><br>החלק הזה יתווסף כשיימצא מקור רשמי שאפשר למשוך ממנו באופן אוטומטי.</div>
+</section>
+{% endblock %}

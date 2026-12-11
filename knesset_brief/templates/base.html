@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}סקירת הכנסת{% endblock %}</title>
+<meta name="description" content="סקירה יומית של פעילות הכנסת מהמאגרים הרשמיים: הצבעות, שלבי חקיקה, ועדות והסברים קצרים.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="{{ root }}assets/style.css">
+</head>
+<body data-root="{{ root }}">
+<header class="top">
+  <button type="button" class="mbtn" id="navBtn" aria-controls="side" aria-expanded="false">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>שלבים ונושאים</span></button>
+  <a class="logo" href="{{ root }}index.html">סקירת <span>הכנסת</span></a>
+  <div class="search">
+    <label class="sbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span class="sr">חיפוש הצעת חוק</span>
+      <input id="q" type="search" autocomplete="off" placeholder="חפשו הצעת חוק, למשל: חוק התקשורת"></label>
+    <div id="results" class="results" hidden></div>
+  </div>
+  <button type="button" class="how" id="howBtn">איך זה עובד?</button>
+</header>
+<div class="page">
+  <nav id="side" class="side" aria-label="ניווט">
+    <a class="navlink {% if is_index %}on{% endif %}" href="{{ root }}index.html">היום</a>
+    <a class="navlink" href="{{ root }}archive.html">ארכיון סקירות</a>
+    <a class="navlink" href="{{ root }}active.html">הצעות חוק פעילות</a>
+    <div class="sect"><i class="dot k"></i>הכנסת</div>
+    {% for name, desc in DAY_STAGES %}
+    <details class="grp">
+      <summary><span>{{ name }}</span>{% if counts is defined %}<b>{{ counts.get(name, 0) }}</b>{% endif %}</summary>
+      <p class="gdesc">{{ desc }}</p>
+      <a class="sub strong" href="{{ root }}index.html#f={{ name }}">הכול</a>
+      {% for t in TOPICS %}{% set n = topic_counts.get(name, {}).get(t, 0) if topic_counts is defined else 0 %}
+      <a class="sub {% if not n %}zero{% endif %}" href="{{ root }}index.html#f={{ name }}|{{ t }}">{{ t }}<b>{{ n if n else '(0)' }}</b></a>
+      {% endfor %}
+    </details>
+    {% endfor %}
+    <div class="sect"><i class="dot g"></i>הממשלה</div>
+    {% for name, desc in GOV_STAGES %}
+    <details class="grp"><summary><span>{{ name }}</span><b>—</b></summary><p class="gdesc">{{ desc }}</p><p class="gdesc">יתווסף כשיימצא מקור רשמי שאפשר למשוך ממנו באופן אוטומטי.</p></details>
+    {% endfor %}
+    <div class="sect">מילון מונחים</div>
+    {% for term, text in GLOSSARY.items() %}
+    <details class="gl"><summary>{{ term }}</summary><p>{{ text }}</p></details>
+    {% endfor %}
+  </nav>
+  <main class="main">{% block main %}{% endblock %}</main>
+</div>
+<footer class="foot">המידע נאסף מהמאגרים הרשמיים של הכנסת. סיכומים המסומנים "סיכום AI" נכתבו על ידי בינה מלאכותית ומבוססים על ציטוטים מהמקור. עודכן {{ built }}.</footer>
+
+<dialog id="welcome" aria-labelledby="w1">
+  <form method="dialog" class="wclose"><button aria-label="סגירה">דלג</button></form>
+  <section class="wstep">
+    <h2 id="w1">מה קרה היום בכנסת, בכמה דקות</h2>
+    <p>הצעות חוק שאושרו ונדחו, דיוני ועדות ומסמכים שפורסמו, בסקירה יומית אחת. הכול מהמאגרים הרשמיים של הכנסת, עם קישור למקור.</p>
+  </section>
+  <section class="wstep" hidden>
+    <h2>איך קוראים כרטיס</h2>
+    <ul><li><b>שלב:</b> טרומית, ראשונה, שנייה ושלישית. רק בשלישית הצעה הופכת לחוק.</li>
+      <li><b>תוצאה:</b> <span class="ok">ירוק</span> אושרה, <span class="no">כתום</span> נדחתה.</li>
+      <li><b>נושא:</b> לפי תוכן ההצעה.</li>
+      <li><b>לחיצה</b> פותחת את עמוד ההצעה, עם הפרטים המלאים.</li>
+      <li><b>ⓘ</b> על תגית מסבירה מה המונח אומר.</li></ul>
+  </section>
+  <section class="wstep" hidden>
+    <h2>מה רשמי ומה סיכום</h2>
+    <p><span class="tag off">רשמי</span> ישירות מהכנסת: הצבעות, שלבים, יוזמים, נוסחים.</p>
+    <p><span class="tag ai">סיכום AI</span> הסבר שכתבה בינה מלאכותית. כל טענה בו מבוססת על קטע מהמקור.</p>
+    <p class="note"><b>שימו לב:</b> פרוטוקולים של ועדות מתפרסמים ימים עד שבועות אחרי הדיון. סיכום הדיון יתווסף כשיתפרסם.</p>
+  </section>
+  <section class="wstep" hidden>
+    <h2>בלי לקחת צד</h2>
+    <ul><li>בלי לקבוע אם הצעה טובה או רעה, ובלי תארים כמו "היסטורי".</li>
+      <li>מטרת החוק מוצגת בשם המציעים.</li>
+      <li>מהקריאה הראשונה: טיעונים משני הצדדים, בעיקר מהייעוץ המשפטי לוועדה.</li>
+      <li>כשחסר מידע, כתוב שחסר.</li></ul>
+  </section>
+  <div class="wnav"><div class="dots"></div><div><button type="button" class="btn ghost" id="wBack" hidden>הקודם</button> <button type="button" class="btn" id="wNext">הבא</button></div></div>
+</dialog>
+<script id="glossary" type="application/json">{{ GLOSSARY|tojson }}</script>
+<script src="{{ root }}assets/app.js"></script>
+</body>
+</html>

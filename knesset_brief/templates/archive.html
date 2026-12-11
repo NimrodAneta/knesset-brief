@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}ארכיון סקירות – סקירת הכנסת{% endblock %}
+{% block main %}
+<h1>ארכיון סקירות</h1>
+<div class="stack">
+{% for d in days %}<a class="rowlink" href="{{ root }}day/{{ d.day }}.html"><b>{{ d.heb }}</b><span class="mut">{{ d.intro }}</span></a>{% endfor %}
+</div>
+{% endblock %}

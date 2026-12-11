@@ -1,0 +1,70 @@
+name: daily-brief
+
+on:
+  schedule:
+    - cron: "17 5 * * *"    # morning, Israel time
+    - cron: "37 21 * * *"   # evening, catches late updates
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-brief
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the database (branch "data")
+        run: |
+          git fetch origin data --depth=1 && git show origin/data:knesset.db > knesset.db || echo "no data branch yet"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          pip install -q -r requirements.txt
+
+      - name: Sync from the Knesset
+        run: python run.py sync
+
+      - name: Topics and summaries (only with an API key)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python run.py topics
+          python run.py summarize 3
+
+      - name: Build the site
+        run: python run.py site
+
+      - name: Save the database
+        run: |
+          mkdir /tmp/data && cp knesset.db /tmp/data/
+          cd /tmp/data && git init -q -b data && git add knesset.db
+          git -c user.name="daily-brief" -c user.email="actions@users.noreply.github.com" commit -q -m "data $(date -u +%F_%H%M)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

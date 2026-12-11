@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ b.name }} – סקירת הכנסת{% endblock %}
+{% block main %}
+{% set d = s.get('detail') or {} %}
+<section class="box">
+  <div class="chips">
+    <span class="chip st">{{ group }}</span>
+    {% if b.kind %}<button type="button" class="chip line" data-term="הצעה {{ b.kind }}">הצעה {{ b.kind }} <span aria-hidden="true">ⓘ</span></button>{% endif %}
+    {% if b.topic != "לא סווג" %}<span class="mut sm">{{ b.topic }}</span>{% endif %}
+  </div>
+  <div class="tip" hidden></div>
+  <h1 class="bh">{{ b.name }}</h1>
+  <p class="mut">{% if b.num %}פ/{{ b.num }} · {% endif %}סטטוס רשמי: {{ b.status }}{% if initiators %} · יוזמים: {{ initiators|join(", ") }}{% endif %}</p>
+  {% if s.card %}<p class="lead">{{ s.card.summary }}</p>{% endif %}
+  {% if level >= 0 %}
+  <ol class="track" aria-label="מסלול החקיקה">
+    {% for name, help in [("קריאה טרומית","המליאה מחליטה אם להעביר את ההצעה לוועדה."),("הכנה בוועדה","הוועדה מכינה את הנוסח לקריאה ראשונה."),("קריאה ראשונה","הצבעה במליאה; אם אושרה, חוזרת לוועדה."),("הכנה לשנייה ושלישית","הוועדה דנה בסעיפים ובהסתייגויות."),("קריאה שנייה ושלישית","הצבעה על הסעיפים ועל החוק כולו.")] %}
+    <li class="{{ 'done' if loop.index0 < level else ('now' if loop.index0 == level else '') }}"><i></i><b>{{ name }}</b><span>{{ help }}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+
+{% if d %}
+<div class="tabs" role="tablist">
+  {% if d.what_changes and d.what_changes.rows %}<button type="button" role="tab" data-tab="t1" aria-selected="true">מה משתנה</button>{% endif %}
+  {% if d.what_law_says and d.what_law_says.text %}<button type="button" role="tab" data-tab="t0">מה ההצעה קובעת</button>{% endif %}
+  {% if d.purpose and d.purpose.text %}<button type="button" role="tab" data-tab="t2">מטרה לפי היוזמים</button>{% endif %}
+  {% if d.implications and (d.implications.side_a.points or d.implications.side_b.points) %}<button type="button" role="tab" data-tab="t3">השלכות: שני הצדדים</button>{% endif %}
+</div>
+{% if d.what_changes and d.what_changes.rows %}
+<section class="box tabp" id="t1"><p>{{ d.what_changes.intro }}</p>
+  {% for r in d.what_changes.rows %}<div class="cmpcard"><b>{{ r.topic }}</b><div class="cmp">
+    <div><span class="lbl">המצב הקודם</span><span>{{ r.before }}</span></div>
+    <div><span class="lbl">ההסדר המוצע</span><span>{{ r.after }}</span></div></div></div>{% endfor %}
+</section>{% endif %}
+{% if d.what_law_says and d.what_law_says.text %}<section class="box tabp" id="t0"><p>{{ d.what_law_says.text }}</p></section>{% endif %}
+{% if d.purpose and d.purpose.text %}<section class="box tabp" id="t2"><p>{{ d.purpose.text }}</p><p class="mut sm">סיכום של עמדת היוזמים כפי שנוסחה בדברי ההסבר, ולא קביעה של המערכת.</p></section>{% endif %}
+{% if d.implications and (d.implications.side_a.points or d.implications.side_b.points) %}
+<section class="tabp" id="t3"><div class="sides">
+  {% for side in [d.implications.side_a, d.implications.side_b] %}<div class="box"><h3>{{ side.label }}</h3>
+    {% for p in side.points %}<p class="pt">{{ p.text }} {% if p.attributed_to %}<span class="mut sm">({{ p.attributed_to }})</span>{% endif %}</p>{% endfor %}</div>{% endfor %}
+</div></section>{% endif %}
+{% if d.next_steps %}<p><b>מה צפוי בהמשך:</b> {{ d.next_steps }}</p>{% endif %}
+{% if d.missing %}<p class="note"><b>מה לא ניתן היה לקבוע מהמקורות:</b> {{ d.missing|join("; ") }}</p>{% endif %}
+<p class="mut sm"><span class="tag ai">סיכום AI</span> כל טענה מבוססת על ציטוט מהמקור הרשמי.</p>
+{% else %}
+<p class="note">עוד אין ניתוח להצעה הזו. ניתוח נכתב כשההצעה מגיעה להצבעה במליאה.</p>
+{% endif %}
+
+<h2 class="h3">היסטוריה</h2>
+<section class="box">
+{% for h in history %}<div class="row2"><span class="mut">{{ h.date }}</span><span>{{ h.text }}{% for l in h.links or [] %} · <a href="{{ l.url }}">{{ l.label }}</a>{% endfor %}</span></div>
+{% else %}<p class="mut">אין עדיין דיונים או הצבעות רשומים.</p>{% endfor %}
+</section>
+<h2 class="h3">מסמכים רשמיים</h2>
+<section class="box">
+{% for doc in docs %}<div class="row2"><a href="{{ doc.FilePath|replace('\\','/') }}">{{ doc.GroupTypeDesc }}</a><span class="mut sm">{{ doc.ApplicationDesc }} · {{ doc.LastUpdatedDate[:10] }}</span></div>
+{% else %}<p class="mut">אין מסמכים.</p>{% endfor %}
+<p class="mut sm"><a href="https://main.knesset.gov.il/Activity/Legislation/Laws/Pages/LawBill.aspx?t=lawsuggestionssearch&lawitemid={{ b.id }}">עמוד ההצעה באתר הכנסת</a></p>
+</section>
+{% endblock %}
