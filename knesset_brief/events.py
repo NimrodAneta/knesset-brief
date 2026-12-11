@@ -174,9 +174,23 @@ def status_events(con, day, knesset, covered):
     return out
 
 
+def plenum_session_events(con, day):
+    """A plenum session held on the day whose votes are not in the database yet."""
+    if any(d == day for d in vote_dates(con).values()):
+        return []
+    out = []
+    for p in db.all_of(con, "KNS_PlenumSession", "substr(json_extract(json,'$.StartDate'),1,10)=?", (day,)):
+        out.append(dict(kind="plenum_session", importance=35, date=day, entity="KNS_PlenumSession", entity_id=p["Id"],
+                        title=f'התקיימה ישיבת מליאה בשעה {p["StartDate"][11:16]}',
+                        facts={"name": p.get("Name")},
+                        notes=["תוצאות ההצבעות בישיבה טרם פורסמו במאגר הכנסת. הן יתווספו כשיתפרסמו."], sources=[]))
+    return out
+
+
 def for_day(con, day):
     k = current_knesset(con)
     ev = plenum_events(con, day, k)
     covered = {(e["entity"], e["entity_id"]) for e in ev}
+    ev += plenum_session_events(con, day)
     ev += committee_events(con, day, k) + published_events(con, day, k) + status_events(con, day, k, covered)
     return sorted(ev, key=lambda e: -e["importance"])

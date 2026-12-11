@@ -1,6 +1,7 @@
 :root{--bg:#12161d;--panel:#1a2029;--head:#161b23;--ink:#e7ebf0;--soft:#c9d2dc;--mut:#9aa5b4;--line:#2a323d;--line2:#3a4452;
 --acc:#7fb2ff;--accbg:#1f2e44;--on:#0f1520;--ok:#6fd39a;--okbg:#163223;--no:#ffab7a;--nobg:#3a2418;--gov:#c9a7ff;--ai:#f0bd5c;--aibg:#2e2414;--ailine:#6b5320}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Heebo,Arial,sans-serif;overflow-x:clip}
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}

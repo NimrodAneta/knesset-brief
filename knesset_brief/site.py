@@ -55,6 +55,7 @@ GLOSSARY = {
     "הצעה פרטית": "הצעה של חבר כנסת או קבוצת חברי כנסת. היא עוברת ארבעה שלבים: טרומית, ראשונה, שנייה ושלישית. הממשלה קובעת עליה עמדה בוועדת השרים לחקיקה.",
     "הצעה ממשלתית": "הצעה שהממשלה מגישה, בדרך כלל אחרי שתזכיר חוק פורסם להערות הציבור. היא מתחילה ישר בקריאה ראשונה.",
     "הצעת ועדה": "ועדות מסוימות בכנסת רשאיות ליזום חוקים בנושאים שהוגדרו להן, כמו בחירות וחוקי יסוד. ההצעה מתחילה בקריאה ראשונה.",
+    "מליאה": "ישיבה של כל חברי הכנסת. במליאה מתקיימות ההצבעות על הצעות חוק בכל הקריאות, ועל החלטות כמו הבעת אמון בממשלה.",
     "הסתייגות": "הצעה לשנות את נוסח החוק שנדחתה בוועדה. מי שהגיש אותה רשאי להעלות אותה להצבעה במליאה בקריאה השנייה.",
     "דין רציפות": "החלטה שמאפשרת להמשיך בכנסת חדשה הצעה שעברה קריאה ראשונה בכנסת הקודמת, מהשלב שבו נעצרה.",
     "חוק יסוד": "חוק שעוסק בנושאים חוקתיים, כמו מבנה הרשויות וזכויות יסוד. חלק מחוקי היסוד מחייבים רוב מיוחד כדי לשנות אותם.",
@@ -93,6 +94,9 @@ def card_for(con, ev):
         group = stage
         topic = topic_of(con, ev["entity_id"])
         link = f'bill/{ev["entity_id"]}.html'
+    elif ev["kind"] == "plenum_session":
+        stage, result, kind, group, topic, link = "מליאה", "", "", "מליאה", "", ""
+        summary = "הישיבה רשומה במאגר הכנסת, אבל ההצבעות שהתקיימו בה עוד לא פורסמו."
     elif ev["kind"] == "published":
         stage, result, kind, group, topic, link = f["doc_type"], "", "", "פרוטוקולים שפורסמו", "", f["url"]
     else:
@@ -104,6 +108,7 @@ def card_for(con, ev):
 
 def days_with_activity(con, knesset):
     dates = set(E.vote_dates(con).values())
+    dates |= {p["StartDate"][:10] for p in db.all_of(con, "KNS_PlenumSession", "json_extract(json,'$.KnessetNum')=?", (knesset,))}
     for s in db.all_of(con, "KNS_CommitteeSession", "json_extract(json,'$.KnessetNum')=?", (knesset,)):
         if s.get("StatusDesc") != "מבוטלת":
             dates.add(s["StartDate"][:10])
@@ -154,7 +159,7 @@ def build(con, out="site"):
     archive = []
     for i, day in enumerate(days):
         evs = E.for_day(con, day)
-        cards = [card_for(con, e) for e in evs if e["kind"] in ("bill_vote", "plenum_vote")]
+        cards = [card_for(con, e) for e in evs if e["kind"] in ("bill_vote", "plenum_vote", "plenum_session")]
         sessions = [e for e in evs if e["kind"] == "committee_session" and not e["facts"]["cancelled"]]
         cancelled = [e for e in evs if e["kind"] == "committee_session" and e["facts"]["cancelled"]]
         published = [card_for(con, e) for e in evs if e["kind"] == "published"]
@@ -220,6 +225,8 @@ def day_intro(cards, sessions):
                     p.append(f"{no} {'נדחתה' if no == 1 else 'נדחו'}")
                 parts.append(f"{' ו-'.join(p)} ב{g}")
         bits.append(f"{len(votes)} {'הצעת חוק הוצבעה' if len(votes) == 1 else 'הצעות חוק הוצבעו'} במליאה: " + "; ".join(parts) + ".")
+    if any(c["stage"] == "מליאה" for c in cards):
+        bits.append("התקיימה ישיבת מליאה; ההצבעות בה טרם פורסמו.")
     if sessions:
         bits.append(f"{len(sessions)} {'ישיבת ועדה' if len(sessions) == 1 else 'ישיבות ועדה'}.")
     return " ".join(bits) or "לא נרשמה פעילות במליאה או בוועדות."

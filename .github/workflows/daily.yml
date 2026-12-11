@@ -5,6 +5,8 @@ on:
     - cron: "17 5 * * *"    # morning, Israel time
     - cron: "37 21 * * *"   # evening, catches late updates
   workflow_dispatch: {}
+  push:
+    branches: [main]
 
 permissions:
   contents: write
