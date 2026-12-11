@@ -37,7 +37,7 @@ elif a.cmd == "summarize":
                     if summarize.summarize(con, ev):
                         print("summarized", day, ev["title"][:60])
                 except Exception as e:  # spend limit, network: the next run retries
-                    print("summary failed", day, ev["title"][:60], type(e).__name__)
+                    print("summary failed", day, ev["title"][:60], type(e).__name__, str(e)[:200])
 elif a.cmd == "topics":
     from knesset_brief import topics
     topics.classify(con)

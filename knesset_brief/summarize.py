@@ -87,11 +87,20 @@ def bill_sources(con, ev, as_of=None):
 def _call(system, user_blocks):
     import anthropic
     client = anthropic.Anthropic()
-    msg = client.messages.create(model=MODEL, max_tokens=8000, system=system,
-                                 messages=[{"role": "user", "content": user_blocks}])
+    # streamed, so a long Hebrew analysis is not cut off by a request timeout
+    with client.messages.stream(model=MODEL, max_tokens=20000, system=system,
+                                messages=[{"role": "user", "content": user_blocks}]) as st:
+        msg = st.get_final_message()
+    if msg.stop_reason == "max_tokens":
+        raise ValueError(f"output cut off at {msg.usage.output_tokens} tokens")
     text = "".join(b.text for b in msg.content if b.type == "text")
-    m = re.search(r"\{.*\}", text, re.S)
-    return json.loads(m.group(0)), msg.usage
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("no JSON in the answer: " + text[:200].replace("\n", " "))
+    try:
+        return json.loads(text[start:end + 1]), msg.usage
+    except json.JSONDecodeError as e:
+        raise ValueError(f"invalid JSON ({e.msg} at {e.pos}, stop={msg.stop_reason})")
 
 
 def _sources_block(sources, labels):
@@ -141,7 +150,17 @@ def summarize(con, ev, cache=True):
         blocks = [{"type": "text", "text": f"{PROTOCOL_TASK}\n\nנתונים רשמיים:\n{facts}\n\n{_sources_block(sources, labels)}"}]
     else:
         return None  # official data is enough; no AI text for this event
-    out, usage = _call(RULES, blocks)
+    con.execute("CREATE TABLE IF NOT EXISTS summary_failures(key TEXT PRIMARY KEY, attempts INT, error TEXT, at TEXT)")
+    f = con.execute("SELECT attempts FROM summary_failures WHERE key=?", (key,)).fetchone()
+    if f and f[0] >= 2:
+        return None
+    try:
+        out, usage = _call(RULES, blocks)
+    except Exception as e:
+        con.execute("INSERT INTO summary_failures VALUES(?,1,?,?) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1, error=excluded.error, at=excluded.at",
+                    (key, f"{type(e).__name__}: {e}"[:500], db.now()))
+        con.commit()
+        raise
     out, dropped = _validate(out, sources) if sources else (out, [])
     out["_meta"] = {"model": MODEL, "prompt_version": PROMPT_VERSION, "sources": labels, "dropped_claims": len(dropped),
                     "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}

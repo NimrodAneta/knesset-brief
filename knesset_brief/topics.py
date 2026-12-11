@@ -19,7 +19,7 @@ def topic_of(con, bill_id):
     return r["topic"] if r else UNSET
 
 
-def classify(con, limit=200, log=print):
+def classify(con, limit=1000, log=print):
     """Classify bills that have no topic yet. Needs ANTHROPIC_API_KEY. Sends bills in batches of 25."""
     if not os.environ.get("ANTHROPIC_API_KEY"):
         log("topics: no API key, skipped"); return 0
