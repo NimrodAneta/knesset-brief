@@ -11,7 +11,7 @@ const navBtn = $('#navBtn'), side = $('#side');
 navBtn && navBtn.addEventListener('click', () => {
   const open = side.classList.toggle('open');
   navBtn.setAttribute('aria-expanded', open);
-  navBtn.querySelector('span').textContent = open ? 'סגירת התפריט' : 'שלבים ונושאים';
+  navBtn.querySelector('span').textContent = open ? 'סגירה' : 'תפריט';
 });
 
 // term explanations on chips
@@ -109,7 +109,7 @@ if (dlg) {
   back.addEventListener('click', () => { if (i > 0) { i--; show(); } });
   dlg.addEventListener('close', () => store.set('welcomed', '1'));
   const open = () => { i = 0; show(); dlg.showModal(); };
-  $('#howBtn') && $('#howBtn').addEventListener('click', open);
+  $$('[data-how]').forEach(b => b.addEventListener('click', () => { side && side.classList.remove('open'); open(); }));
   if (!store.get('welcomed')) open();
 }
 }

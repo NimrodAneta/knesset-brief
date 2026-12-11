@@ -23,6 +23,8 @@ button{font:inherit;color:inherit}
 .results a{display:block;padding:10px;border-radius:8px;color:var(--ink);line-height:1.4}.results a:hover,.results a:focus{background:#232a34;text-decoration:none}
 .results small{display:block;color:var(--mut);font-size:13px}
 .how{border:0;background:none;color:var(--mut);cursor:pointer;min-height:44px}
+.howq{display:none}
+.howlink{border:0;background:none;color:var(--acc);text-align:right;cursor:pointer;width:100%}
 .mbtn{display:none;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:transparent;cursor:pointer;font-weight:700}
 
 .page{display:flex;flex-wrap:wrap;gap:32px;padding:28px 24px;max-width:1320px;margin:0 auto}
@@ -101,7 +103,10 @@ dialog::backdrop{background:rgba(5,7,10,.75)}
 .btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--ink)}
 
 @media (max-width:700px){
-.top{padding:10px 14px}.how{display:none}
+.top{padding:10px 14px;gap:10px}
+.mbtn{padding:0 10px}
+.how{min-width:44px;padding:0;margin-inline-start:auto;order:1}.search{order:2;flex-basis:100%}.howtxt{display:none}
+.howq{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);color:var(--ink);font-weight:800}
 .mbtn{display:inline-flex}
 .page{padding:16px 14px;gap:16px}
 .side{display:none;flex-basis:100%}.side.open{display:flex}
