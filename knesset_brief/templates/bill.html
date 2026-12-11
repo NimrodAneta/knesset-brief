@@ -42,7 +42,7 @@
     {% for p in side.points %}<p class="pt">{{ p.text }} {% if p.attributed_to %}<span class="mut sm">({{ p.attributed_to }})</span>{% endif %}</p>{% endfor %}</div>{% endfor %}
 </div></section>{% endif %}
 {% if d.next_steps %}<p><b>מה צפוי בהמשך:</b> {{ d.next_steps }}</p>{% endif %}
-{% if d.missing %}<p class="note"><b>עוד לא ידוע:</b> {{ d.missing|join(" ") }}</p>{% endif %}
+{% if d.missing %}<div class="note"><b>שאלות פתוחות</b><ul class="open-q">{% for m in d.missing %}<li>{{ m }}</li>{% endfor %}</ul></div>{% endif %}
 <p class="mut sm"><span class="tag ai">סיכום AI</span> כל טענה מבוססת על ציטוט מהמקור הרשמי.</p>
 {% else %}
 <p class="note">עוד אין ניתוח להצעה הזו. ניתוח נכתב כשההצעה מגיעה להצבעה במליאה.</p>

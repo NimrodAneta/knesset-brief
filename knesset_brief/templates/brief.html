@@ -138,7 +138,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}th,td{pad
   {% for n in d.process_notes or [] %}<p><b>הערה על ההליך:</b> {{ n.text }}</p>{% endfor %}
   {% if d.next_steps %}<h3>מה צפוי בהמשך {{ tag(True) }}</h3><p>{{ d.next_steps }}</p>{% endif %}
   {% if c.ev.stage == "קריאה טרומית" %}<p class="mut">בקריאה טרומית המקור היחיד הוא ההצעה ודברי ההסבר של המציעים, ולכן העמוד לא כולל ניתוח השלכות. ניתוח כזה יתווסף אם ההצעה תתקדם לקריאה ראשונה, על בסיס הדיונים בוועדה.</p>{% endif %}
-  {% if d.missing %}<div class="note"><b>עוד לא ידוע:</b> {{ d.missing|join(" ") }}</div>{% endif %}
+  {% if d.missing %}<div class="note"><b>שאלות פתוחות</b><ul class="open-q">{% for m in d.missing %}<li>{{ m }}</li>{% endfor %}</ul></div>{% endif %}
   <p class="mut">מקורות: {% for k, v in c.s._meta.sources.items() %}{{ k }} – {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% if c.s._meta.dropped_claims %} · {{ c.s._meta.dropped_claims }} טענות נפסלו כי הציטוט שלהן לא נמצא במקור.{% endif %}</p>
 </div></article></div>
 {% endfor %}

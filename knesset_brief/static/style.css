@@ -119,3 +119,5 @@ dialog::backdrop{background:rgba(5,7,10,.75)}
 .cmp{grid-template-columns:1fr}
 .card{padding:16px}
 }
+
+.open-q{margin:.3em 0 0;padding-inline-start:1.2em}.open-q li{margin:.15em 0}
