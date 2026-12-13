@@ -18,7 +18,8 @@ import xml.etree.ElementTree as ET
 from . import db
 
 UA = "knesset-brief (github.com/NimrodAneta/knesset-brief)"
-EXTRACT_MODEL = "claude-haiku-5-5"
+EXTRACT_MODEL = "claude-sonnet-5-5"
+EXTRACT_V = 2  # items checked with an older prompt are checked again
 CLUSTER_MODEL = "claude-sonnet-5-5"
 WINDOW_DAYS = 3
 
@@ -103,36 +104,42 @@ def fetch(con, log=print):
     log(f"news: {new} new items")
 
 
-EXTRACT = """לפניך כותרות ותקצירים מאתרי חדשות בישראל. המשימה: לזהות רק פעולות קונקרטיות שהממשלה כבר ביצעה.
+EXTRACT = """לפניך כותרות ותקצירים מאתרי חדשות בישראל. המשימה: לזהות רק ידיעות שהעיקר שלהן הוא פעולה קונקרטית שממשלת ישראל כבר ביצעה.
 
-"הממשלה" כאן: הממשלה, ראש הממשלה, שרים, משרדי ממשלה ויחידות ממשלתיות (כמו רשות המסים או רשות התחרות).
-פעולה קונקרטית שכבר בוצעה, למשל: הממשלה אישרה החלטה; שר חתם על צו או תקנות; מינוי; הקצאת תקציב; שינוי מס או אגרה; חתימה על הסכם; החלטה מנהלית של משרד או רשות; הודעה רשמית על מדיניות שנכנסת לתוקף.
+מי נחשב: ממשלת ישראל, ראש הממשלה, שרים, משרדי הממשלה, ורשויות מדינה (כמו רשות המסים, רשות התחרות, הפיקוח על הבנקים, הביטוח הלאומי).
+לא נחשבים (סמן null): ממשלות וגופים של מדינות אחרות; הכנסת וכל מה שקורה בה (השבעה, הצבעות, התפטרות מהכנסת, החוק הנורבגי); בתי משפט; המשטרה וצה"ל ופעולותיהם המבצעיות; רשויות מקומיות; חברות פרטיות; מפלגות.
 
-לא פעולה (סמן null):
-- כוונות, תוכניות, "צפוי", "שוקל", "מבקש לקדם", הצעות שעוד לא אושרו.
-- ביקורת, תגובות, ראיונות, ציוצים, האשמות, מחלוקות.
-- הצבעות בכנסת וחקיקה בכנסת (יש לנו אותן ממקור רשמי), החלטות בתי משפט, חקירות משטרה, פעולות צבאיות מבצעיות.
-- שיחות ופגישות דיפלומטיות שגרתיות.
-- הצהרה, אלא אם היא חריגה באמת: הודעה רשמית של ראש הממשלה או שר על צעד דרמטי (למשל ניתוק יחסים, הכרזת מלחמה, הקדמת בחירות). במקרה כזה kind="הצהרה חריגה".
+פעולה קונקרטית שכבר בוצעה: החלטה שאושרה, צו או תקנות שנחתמו, מינוי או סיום תפקיד של בעל תפקיד בכיר, הקצאת תקציב, שינוי מס, אגרה או תעריף, חתימה על הסכם, אישור או דחייה של עסקה או בקשה, הנחיה רשמית שפורסמה, צעד דיפלומטי שבוצע (כמו החזרת שגריר).
 
-לכל פעולה כתוב משפט אחד בעברית, בזמן עבר: מי עשה מה. רק העובדה.
-- בלי תארים ושמות תואר, בלי סיבות, בלי השלכות, בלי ציטוטים ובלי מילים טעונות ("סערה", "דרמטי", "שערורייתי", "פרס ל...").
-- אם הכותרת כוללת פרשנות, השמט אותה והשאר רק את הפעולה. אם אחרי ההשמטה לא נשארת פעולה ברורה, סמן null.
+סמן null גם כאשר:
+- זו כוונה, תוכנית, "צפוי", "שוקל", "מבקש", או הצעה שעוד לא אושרה.
+- זו ביקורת, תגובה, ראיון, ניתוח, טור דעה, פרופיל או כתבת רקע, גם אם מוזכרת בה פעולה שכבר קרתה קודם. רק ידיעה שמדווחת על הפעולה כחדשה.
+- זה טקס, כניסה לתפקיד, פגישת חפיפה או ביקור.
+- זו שיחה או פגישה דיפלומטית שגרתית.
+- זו הצהרה, אלא אם היא חריגה באמת: הודעה רשמית של ראש הממשלה או שר על צעד דרמטי (ניתוק יחסים, הכרזת מלחמה, הקדמת בחירות). אז kind="הצהרה חריגה".
+
+ניסוח action: משפט אחד בעברית, בזמן עבר: מי עשה מה, למי או במה. רק העובדה.
+- בלי שמות תואר, בלי סיבות, בלי השלכות, בלי ציטוטים, בלי מילים טעונות.
+- אל תאמץ תיאורים של הכתבה לאנשים, למדינות או לקבוצות (למשל "מדינות עוינות", "קיצוני", "מקורב"). כתוב את השם עצמו. אם הטקסט לא אומר במי מדובר, כתוב בלי התיאור או סמן null.
+- כשהמקורות עשויים לתאר את אותה פעולה במילים שנויות במחלוקת (כמו "הדיח" מול "החליף"), בחר את המילה הנייטרלית.
 - אל תוסיף פרטים שאינם בכותרת או בתקציר.
 
 kind אחד מ: {kinds}.
-ref: מספר החלטת ממשלה או שם מסמך רשמי, רק אם מופיע במפורש בטקסט; אחרת "".
+ref: מספר החלטת ממשלה או שם מסמך רשמי, רק אם מופיע במפורש; אחרת "".
 
 החזר JSON בלבד: {{"items":[{{"i":<מספר>,"action":"..." או null,"kind":"...","ref":""}}]}}
 
 הפריטים:
 {items}"""
 
-CLUSTER = """לפניך פעולות ממשלה שחולצו מכתבות באתרי חדשות שונים. קבץ יחד פעולות שמתארות את אותה פעולה עצמה (אותו גורם, אותה פעולה, אותו מושא).
+CLUSTER = """לפניך פעולות ממשלה שחולצו מכתבות באתרי חדשות שונים. קבץ יחד פעולות שמתארות את אותה פעולה עצמה (אותו גורם, אותה פעולה, אותו מושא), גם אם הן מנוסחות אחרת.
+כל מזהה חייב להופיע בדיוק בקבוצה אחת. פעולה שאין לה מקבילה היא קבוצה של מזהה אחד.
 פעולות דומות אבל שונות (למשל שני מינויים שונים, או שתי החלטות שונות של אותה ישיבה) הן קבוצות נפרדות.
 
 לכל קבוצה כתוב line: משפט אחד נייטרלי בזמן עבר, שמכיל רק מה שמשותף לכל המקורות בקבוצה. אם המקורות סותרים זה את זה בפרט מסוים, השמט את הפרט.
 kind: הסוג הנפוץ בקבוצה. ref: מספר החלטה או מסמך רשמי רק אם מופיע באחד המקורות.
+
+ב-line: אל תאמץ תיאורים טעונים מהמקורות לאנשים, למדינות או לקבוצות, ובחר במילה הנייטרלית כשהמקורות מתארים את הפעולה במילים שונות.
 
 החזר JSON בלבד: {{"groups":[{{"ids":["..."],"line":"...","kind":"...","ref":""}}]}}
 
@@ -140,7 +147,7 @@ kind: הסוג הנפוץ בקבוצה. ref: מספר החלטה או מסמך �
 {items}"""
 
 # words that signal interpretation; a line containing one is not published
-LOADED = re.compile(r"סערה|דרמטי|שערורי|חסר תקדים|מבזה|מביש|הזוי|פרס ל|מתקפה על|סוף סוף|לצערנו|למרבה|בניגוד לעמדת|על אף|למרות|בחסות|במחטף|נגד הציבור|לטובת מקורבים")
+LOADED = re.compile(r"עוינ|קיצוני|מקורב|סערה|דרמטי|שערורי|חסר תקדים|מבזה|מביש|הזוי|פרס ל|מתקפה על|סוף סוף|לצערנו|למרבה|בניגוד לעמדת|על אף|למרות|בחסות|במחטף|נגד הציבור|לטובת מקורבים")
 
 
 def _ask(model, prompt, max_tokens=8000):
@@ -156,7 +163,7 @@ def _ask(model, prompt, max_tokens=8000):
 
 def extract(con, log=print):
     since = (dt.date.today() - dt.timedelta(days=WINDOW_DAYS)).isoformat()
-    rows = con.execute("SELECT id,title,summary FROM news_items WHERE checked=0 AND published>=? ORDER BY published", (since,)).fetchall()
+    rows = con.execute("SELECT id,title,summary FROM news_items WHERE checked<? AND published>=? ORDER BY published", (EXTRACT_V, since)).fetchall()
     found = 0
     for i in range(0, len(rows), 40):
         batch = rows[i:i + 40]
@@ -171,11 +178,11 @@ def extract(con, log=print):
             x = got.get(n) or {}
             act = x.get("action")
             if act and x.get("kind") in KINDS and not LOADED.search(act):
-                con.execute("UPDATE news_items SET checked=1, action=? WHERE id=?",
-                            (json.dumps(dict(action=act, kind=x["kind"], ref=x.get("ref", "")), ensure_ascii=False), r[0]))
+                con.execute("UPDATE news_items SET checked=?, action=? WHERE id=?",
+                            (EXTRACT_V, json.dumps(dict(action=act, kind=x["kind"], ref=x.get("ref", "")), ensure_ascii=False), r[0]))
                 found += 1
             else:
-                con.execute("UPDATE news_items SET checked=1 WHERE id=?", (r[0],))
+                con.execute("UPDATE news_items SET checked=?, action=NULL WHERE id=?", (EXTRACT_V, r[0]))
         con.commit()
     log(f"news: checked {len(rows)} items, {found} reported actions")
 
@@ -194,13 +201,18 @@ def cluster(con, log=print):
         log(f"news: cluster failed: {type(e).__name__}: {str(e)[:150]}")
         return
     con.execute("DELETE FROM gov_reported WHERE day>=?", (since,))
-    kept = 0
+    kept, multi, seen = 0, 0, set()
     for g in out.get("groups", []):
+        seen |= set(g.get("ids", []))
         members = [by_id[i] for i in g.get("ids", []) if i in by_id]
         groups = {m[2] for m in members}
         line = (g.get("line") or "").strip()
-        if len(groups) < 2 or not line or LOADED.search(line) or g.get("kind") not in KINDS:
+        if len(groups) < 2:
             continue  # rule 2: verified by at least two independent outlets
+        multi += 1
+        if not line or LOADED.search(line) or g.get("kind") not in KINDS:
+            log(f"news: dropped verified group ({g.get('kind')}): {line[:80]}")
+            continue
         first = min(m[5] for m in members)
         sources = [dict(outlet=m[1], title=m[3], link=m[4], at=m[5]) for m in sorted(members, key=lambda m: m[5])]
         key = hashlib.sha1("|".join(sorted(m[0] for m in members)).encode()).hexdigest()[:16]
@@ -208,7 +220,8 @@ def cluster(con, log=print):
                     (key, first[:10], g["kind"], line, g.get("ref", ""), json.dumps(sources, ensure_ascii=False), db.now()))
         kept += 1
     con.commit()
-    log(f"news: {kept} verified government actions in the last {WINDOW_DAYS} days")
+    missing = len(by_id) - len(seen & set(by_id))
+    log(f"news: {len(rows)} actions, {multi} reported by 2+ groups, {kept} published, {missing} ids not grouped")
 
 
 def for_day(con, day):
