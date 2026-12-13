@@ -64,6 +64,7 @@
     <div class="tip" hidden></div>
     <div class="chips"><span class="chip line">{{ g.kind }}</span>{% if g.single %}<button type="button" class="chip rep" data-term="מקור אחד">מקור אחד <span aria-hidden="true">ⓘ</span></button>{% endif %}{% if g.ref %}<span class="mut sm">{{ g.ref }}</span>{% endif %}</div>
     <h2 class="h3">{{ g.line }}</h2>
+    {% if g.context %}<p class="gctx">{{ g.context|join(" ") }}</p>{% endif %}
     <div class="meta srcs">דווח ב: {% for s in g.sources %}<a href="{{ s.link }}" title="{{ s.title }}">{{ s.outlet }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>
   </article>
   {% endfor %}

@@ -123,3 +123,5 @@ dialog::backdrop{background:rgba(5,7,10,.75)}
 .open-q{margin:.3em 0 0;padding-inline-start:1.2em}.open-q li{margin:.15em 0}
 
 .govnote{margin:0 0 .4em;font-size:.92em;color:var(--mut,#9aa4b2)}.chip.rep{border-style:dashed}.govcard h2{margin:.35em 0 .25em}.srcs a{white-space:nowrap}
+
+.gctx{margin:.1em 0 .4em;font-size:.93em;color:var(--mut,#9aa4b2)}

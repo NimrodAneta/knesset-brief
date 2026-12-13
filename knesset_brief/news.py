@@ -84,6 +84,8 @@ def setup(con):
     cols = [r[1] for r in con.execute("PRAGMA table_info(gov_reported)")]
     if "verified" not in cols:
         con.execute("ALTER TABLE gov_reported ADD COLUMN verified TEXT DEFAULT '2+'")
+    if "context" not in cols:
+        con.execute("ALTER TABLE gov_reported ADD COLUMN context TEXT DEFAULT '[]'")
 
 
 def fetch(con, log=print):
@@ -150,7 +152,12 @@ kind: הסוג הנפוץ בקבוצה. ref: מספר החלטה או מסמך �
 
 ב-line: אל תאמץ תיאורים טעונים מהמקורות לאנשים, למדינות או לקבוצות, ובחר במילה הנייטרלית כשהמקורות מתארים את הפעולה במילים שונות.
 
-החזר JSON בלבד: {{"groups":[{{"ids":["..."],"line":"...","kind":"...","ref":""}}]}}
+context: עד שני משפטים קצרים שמסבירים לקורא את הפעולה: מי האנשים (תפקידם הקודם, ניסיונם), מה הגוף או הכלי (מה זה צו מניעה, מה תפקיד הגוף), ומה הרקע המיידי. רק מידע שכתוב במקורות שבקבוצה, לא מהידע שלך.
+- בלי מניעים, הערכות, תגובות, ביקורת, תחזיות או "המשמעות היא".
+- לכל משפט צרף quote: קטע של 3 עד 12 מילים שמופיע מילה במילה באחד המקורות, ו-src: המזהה של אותו מקור.
+- אם המקורות לא מספקים רקע עובדתי, החזר רשימה ריקה. אל תמלא.
+
+החזר JSON בלבד: {{"groups":[{{"ids":["..."],"line":"...","kind":"...","ref":"","context":[{{"text":"...","quote":"...","src":"..."}}]}}]}}
 
 הפעולות:
 {items}"""
@@ -201,12 +208,12 @@ def extract(con, log=print):
 
 def cluster(con, log=print):
     since = (dt.date.today() - dt.timedelta(days=WINDOW_DAYS)).isoformat()
-    rows = con.execute("SELECT id,outlet,grp,title,link,published,action FROM news_items WHERE action IS NOT NULL AND published>=? ORDER BY published",
+    rows = con.execute("SELECT id,outlet,grp,title,link,published,action,summary FROM news_items WHERE action IS NOT NULL AND published>=? ORDER BY published",
                        (since,)).fetchall()
     if len(rows) < 2:
         return
     by_id = {r[0]: r for r in rows}
-    listing = "\n".join(f'{r[0]} | {r[1]} | {r[5]} | {json.loads(r[6])["action"]}' for r in rows)
+    listing = "\n".join(f'{r[0]} | {r[1]} | {r[5]} | פעולה: {json.loads(r[6])["action"]}\n   מקור: {r[3]}' + (f' — {r[7][:400]}' if r[7] else "") for r in rows)
     try:
         out = _ask(CLUSTER_MODEL, CLUSTER.format(items=listing), max_tokens=12000)
     except Exception as e:
@@ -232,27 +239,47 @@ def cluster(con, log=print):
         first = min(m[5] for m in members)
         sources = [dict(outlet=m[1], title=m[3], link=m[4], at=m[5]) for m in sorted(members, key=lambda m: m[5])]
         key = hashlib.sha1("|".join(sorted(m[0] for m in members)).encode()).hexdigest()[:16]
-        con.execute("INSERT OR REPLACE INTO gov_reported VALUES(?,?,?,?,?,?,?,?)",
+        context = _checked_context(g.get("context"), {m[0]: m for m in members})
+        con.execute("INSERT OR REPLACE INTO gov_reported VALUES(?,?,?,?,?,?,?,?,?)",
                     (key, first[:10], g["kind"], line, g.get("ref", ""), json.dumps(sources, ensure_ascii=False), db.now(),
-                     "2+" if len(groups) >= 2 else "1"))
+                     "2+" if len(groups) >= 2 else "1", json.dumps(context, ensure_ascii=False)))
         kept += 1
     con.commit()
     missing = len(by_id) - len(seen & set(by_id))
     log(f"news: {len(rows)} actions, {multi} eligible, {kept} published, {missing} ids not grouped")
 
 
+def _norm(t):
+    return re.sub(r"[\"'״׳`]", "", re.sub(r"\s+", " ", t or "")).strip()
+
+
+def _checked_context(items, members):
+    """Keep a background sentence only if its quote appears word for word in the source it names."""
+    out = []
+    for c in (items or [])[:2]:
+        if not isinstance(c, dict):
+            continue
+        m = members.get(c.get("src"))
+        text, quote = (c.get("text") or "").strip(), _norm(c.get("quote"))
+        if not m or not text or len(quote.split()) < 3 or LOADED.search(text) or SPECULATIVE.search(text):
+            continue
+        if quote in _norm(f"{m[3]} {m[7] or ''}"):
+            out.append(text)
+    return out
+
+
 def for_day(con, day):
     try:
-        rows = con.execute("SELECT kind,line,ref,sources,verified FROM gov_reported WHERE day=? ORDER BY verified DESC, kind", (day,)).fetchall()
+        rows = con.execute("SELECT kind,line,ref,sources,verified,context FROM gov_reported WHERE day=? ORDER BY verified DESC, kind", (day,)).fetchall()
     except Exception:
         return []
     out = []
-    for k, l, r, s, v in rows:
+    for k, l, r, s, v, c in rows:
         seen, srcs = set(), []
         for x in json.loads(s):  # one link per outlet
             if x["outlet"] not in seen:
                 seen.add(x["outlet"]); srcs.append(x)
-        out.append(dict(kind=k, line=l, ref=r, sources=srcs, single=(v == "1")))
+        out.append(dict(kind=k, line=l, ref=r, sources=srcs, single=(v == "1"), context=json.loads(c or "[]")))
     return out
 
 
