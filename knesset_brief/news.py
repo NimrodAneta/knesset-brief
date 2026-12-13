@@ -2,7 +2,9 @@
 
 Interim layer until gov.il can be read directly. Rules (set by the project owner):
 1. Distil the action only: no direct or implied interpretation.
-2. Report only what is verified: at least two outlets from different owner groups.
+2. Report only what is verified: at least two outlets from different owner groups, or one outlet when the
+   report rests on a formal act of the body itself (its own announcement, signed order, published decision),
+   with no anonymous sourcing or speculation. Such items are marked as single-source.
 3. Outlets from across the political spectrum.
 4. Every item links to all its sources; an item with no reliable source is not reported.
 5. Concrete actions only: no plans, intentions or reactions; statements only when truly exceptional.
@@ -19,7 +21,7 @@ from . import db
 
 UA = "knesset-brief (github.com/NimrodAneta/knesset-brief)"
 EXTRACT_MODEL = "claude-sonnet-5-5"
-EXTRACT_V = 2  # items checked with an older prompt are checked again
+EXTRACT_V = 3  # items checked with an older prompt are checked again
 CLUSTER_MODEL = "claude-sonnet-5-5"
 WINDOW_DAYS = 3
 
@@ -36,6 +38,7 @@ FEEDS = [
     ("N12", "קשת", "https://rcs.mako.co.il/rss/news-israel.xml"),
     ("N12", "קשת", "https://rcs.mako.co.il/rss/news-military.xml"),
     ("סרוגים", "סרוגים", "https://www.srugim.co.il/feed"),
+    ("i24NEWS", "i24NEWS", "https://www.i24news.tv/he/rss"),
 ]
 
 KINDS = ["החלטת ממשלה", "מינוי", "תקנות וצווים", "תקציב וכספים", "הסכם", "מדיניות", "הצהרה חריגה"]
@@ -78,6 +81,9 @@ def setup(con):
     CREATE TABLE IF NOT EXISTS gov_reported(id TEXT PRIMARY KEY, day TEXT, kind TEXT, line TEXT, ref TEXT,
         sources TEXT, created TEXT);
     """)
+    cols = [r[1] for r in con.execute("PRAGMA table_info(gov_reported)")]
+    if "verified" not in cols:
+        con.execute("ALTER TABLE gov_reported ADD COLUMN verified TEXT DEFAULT '2+'")
 
 
 def fetch(con, log=print):
@@ -126,8 +132,9 @@ EXTRACT = """לפניך כותרות ותקצירים מאתרי חדשות בי
 
 kind אחד מ: {kinds}.
 ref: מספר החלטת ממשלה או שם מסמך רשמי, רק אם מופיע במפורש; אחרת "".
+basis: "רשמי" רק אם הטקסט מציג את הפעולה כמעשה פורמלי של הגוף עצמו שכבר פורסם: הודעה של הגוף, החלטה שפורסמה, צו או מסמך שנחתם, אישור רשמי. אחרת "דיווח": למשל כשהידיעה נשענת על גורמים אנונימיים, הדלפה, "פרסום ראשון", "נודע", "לפי גורמים", או כשלא ברור מה המקור.
 
-החזר JSON בלבד: {{"items":[{{"i":<מספר>,"action":"..." או null,"kind":"...","ref":""}}]}}
+החזר JSON בלבד: {{"items":[{{"i":<מספר>,"action":"..." או null,"kind":"...","ref":"","basis":"רשמי" או "דיווח"}}]}}
 
 הפריטים:
 {items}"""
@@ -147,6 +154,8 @@ kind: הסוג הנפוץ בקבוצה. ref: מספר החלטה או מסמך �
 {items}"""
 
 # words that signal interpretation; a line containing one is not published
+# signs that a report rests on sources rather than a formal act; such an item never stands alone
+SPECULATIVE = re.compile(r"פרסום ראשון|נודע|לפי גורמים|גורמים ב|גורם ב|מקורבי|מקורבים|על פי הערכות|ככל הנראה|צפוי|עשוי|ייתכן|שוקל|דיווח:|לפי דיווח|בלעדי")
 LOADED = re.compile(r"עוינ|קיצוני|מקורב|סערה|דרמטי|שערורי|חסר תקדים|מבזה|מביש|הזוי|פרס ל|מתקפה על|סוף סוף|לצערנו|למרבה|בניגוד לעמדת|על אף|למרות|בחסות|במחטף|נגד הציבור|לטובת מקורבים")
 
 
@@ -178,8 +187,9 @@ def extract(con, log=print):
             x = got.get(n) or {}
             act = x.get("action")
             if act and x.get("kind") in KINDS and not LOADED.search(act):
+                basis = "רשמי" if x.get("basis") == "רשמי" and not SPECULATIVE.search(r[1] + " " + (r[2] or "")) else "דיווח"
                 con.execute("UPDATE news_items SET checked=?, action=? WHERE id=?",
-                            (EXTRACT_V, json.dumps(dict(action=act, kind=x["kind"], ref=x.get("ref", "")), ensure_ascii=False), r[0]))
+                            (EXTRACT_V, json.dumps(dict(action=act, kind=x["kind"], ref=x.get("ref", ""), basis=basis), ensure_ascii=False), r[0]))
                 found += 1
             else:
                 con.execute("UPDATE news_items SET checked=?, action=NULL WHERE id=?", (EXTRACT_V, r[0]))
@@ -207,8 +217,9 @@ def cluster(con, log=print):
         members = [by_id[i] for i in g.get("ids", []) if i in by_id]
         groups = {m[2] for m in members}
         line = (g.get("line") or "").strip()
-        if len(groups) < 2:
-            continue  # rule 2: verified by at least two independent outlets
+        formal = any(json.loads(m[6]).get("basis") == "רשמי" for m in members)
+        if len(groups) < 2 and not formal:
+            continue  # rule 2: two independent outlets, or one report of a formal act
         multi += 1
         if g.get("kind") not in KINDS:  # fall back to the kind most members were given
             import collections
@@ -219,26 +230,27 @@ def cluster(con, log=print):
         first = min(m[5] for m in members)
         sources = [dict(outlet=m[1], title=m[3], link=m[4], at=m[5]) for m in sorted(members, key=lambda m: m[5])]
         key = hashlib.sha1("|".join(sorted(m[0] for m in members)).encode()).hexdigest()[:16]
-        con.execute("INSERT OR REPLACE INTO gov_reported VALUES(?,?,?,?,?,?,?)",
-                    (key, first[:10], g["kind"], line, g.get("ref", ""), json.dumps(sources, ensure_ascii=False), db.now()))
+        con.execute("INSERT OR REPLACE INTO gov_reported VALUES(?,?,?,?,?,?,?,?)",
+                    (key, first[:10], g["kind"], line, g.get("ref", ""), json.dumps(sources, ensure_ascii=False), db.now(),
+                     "2+" if len(groups) >= 2 else "1"))
         kept += 1
     con.commit()
     missing = len(by_id) - len(seen & set(by_id))
-    log(f"news: {len(rows)} actions, {multi} reported by 2+ groups, {kept} published, {missing} ids not grouped")
+    log(f"news: {len(rows)} actions, {multi} eligible, {kept} published, {missing} ids not grouped")
 
 
 def for_day(con, day):
     try:
-        rows = con.execute("SELECT kind,line,ref,sources FROM gov_reported WHERE day=? ORDER BY kind", (day,)).fetchall()
+        rows = con.execute("SELECT kind,line,ref,sources,verified FROM gov_reported WHERE day=? ORDER BY verified DESC, kind", (day,)).fetchall()
     except Exception:
         return []
     out = []
-    for k, l, r, s in rows:
+    for k, l, r, s, v in rows:
         seen, srcs = set(), []
         for x in json.loads(s):  # one link per outlet
             if x["outlet"] not in seen:
                 seen.add(x["outlet"]); srcs.append(x)
-        out.append(dict(kind=k, line=l, ref=r, sources=srcs))
+        out.append(dict(kind=k, line=l, ref=r, sources=srcs, single=(v == "1")))
     return out
 
 
