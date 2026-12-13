@@ -43,7 +43,12 @@
     {% endfor %}
     <div class="sect"><i class="dot g"></i>הממשלה</div>
     {% for name, desc in GOV_STAGES %}
-    <details class="grp"><summary><span>{{ name }}</span><b>—</b></summary><p class="gdesc">{{ desc }}</p><p class="gdesc">יתווסף כשיימצא מקור רשמי שאפשר למשוך ממנו באופן אוטומטי.</p></details>
+    {% if loop.first %}
+    <details class="grp"><summary><span>{{ name }}</span><b>{{ gov|length if gov is defined else '—' }}</b></summary><p class="gdesc">{{ desc }}</p>
+      <a class="sub strong" href="{{ here or (root ~ 'index.html') }}#f={{ name }}">הכול<b>{{ gov|length if gov is defined else '' }}</b></a></details>
+    {% else %}
+    <details class="grp"><summary><span>{{ name }}</span><b>—</b></summary><p class="gdesc">{{ desc }}</p><p class="gdesc">יתווסף כשתתאפשר גישה אוטומטית לאתר gov.il.</p></details>
+    {% endif %}
     {% endfor %}
     <div class="sect">מילון מונחים</div>
     {% for term, text in GLOSSARY.items() %}
@@ -52,7 +57,7 @@
   </nav>
   <main class="main">{% block main %}{% endblock %}</main>
 </div>
-<footer class="foot">המידע נאסף מהמאגרים הרשמיים של הכנסת. סיכומים המסומנים "סיכום AI" נכתבו על ידי בינה מלאכותית ומבוססים על ציטוטים מהמקור. עודכן {{ built }}.</footer>
+<footer class="foot">המידע על הכנסת נאסף מהמאגרים הרשמיים שלה. פעולות הממשלה המסומנות "לפי דיווחים" נלקחו מאתרי חדשות ואומתו לפחות בשני מקורות. סיכומים המסומנים "סיכום AI" נכתבו על ידי בינה מלאכותית ומבוססים על ציטוטים מהמקור. עודכן {{ built }}.</footer>
 
 <dialog id="welcome" aria-labelledby="w1">
   <form method="dialog" class="wclose"><button aria-label="סגירה">דלג</button></form>

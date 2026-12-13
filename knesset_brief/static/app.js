@@ -16,7 +16,7 @@ navBtn && navBtn.addEventListener('click', () => {
 
 // term explanations on chips
 $$('button[data-term]').forEach(b => b.addEventListener('click', () => {
-  const tip = b.closest('.card, .box').querySelector('.tip');
+  const tip = b.closest('.card, .box, .govhead')?.querySelector('.tip');
   const text = G[b.dataset.term];
   if (!tip || !text) return;
   const same = !tip.hidden && tip.dataset.term === b.dataset.term;

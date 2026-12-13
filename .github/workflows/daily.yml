@@ -48,6 +48,7 @@ jobs:
         run: |
           python run.py topics
           python run.py summarize 3
+          python run.py news || echo "news step failed, the rest of the site is unaffected"
 
       - name: Build the site
         run: python run.py site

@@ -44,6 +44,7 @@ DAY_STAGES = [
     ("פרוטוקולים שפורסמו", "תיעוד של דיונים קודמים בוועדות. מתפרסם ימים עד שבועות אחרי הדיון."),
 ]
 GOV_STAGES = [
+    ("לפי דיווחים", "פעולות ממשלה שדווחו לפחות בשני כלי תקשורת שונים. זה פתרון ביניים עד שיהיה מקור רשמי."),
     ("החלטות ממשלה", "החלטות שהממשלה מקבלת בישיבותיה, כמו תוכניות, מינויים והקצאת תקציבים."),
     ("תזכירי חוק", "טיוטות של הצעות חוק ממשלתיות, שמתפרסמות להערות הציבור לפני שהן מגיעות לכנסת."),
     ("ועדת השרים לחקיקה", "קובעת את עמדת הממשלה על הצעות חוק, ובהן הצעות פרטיות לפני קריאה טרומית."),
@@ -55,6 +56,7 @@ GLOSSARY = {
     "הצעה פרטית": "הצעה של חבר כנסת או קבוצת חברי כנסת. לפני הקריאה הטרומית ועדת השרים לחקיקה קובעת את עמדת הממשלה עליה. אחרי שהיא עוברת בטרומית היא נדונה בוועדה הרלוונטית, עוברת קריאה ראשונה, חוזרת לוועדה ומגיעה לקריאה שנייה ושלישית.",
     "הצעה ממשלתית": "הצעה שהממשלה מגישה, בדרך כלל אחרי שתזכיר חוק פורסם להערות הציבור. היא מתחילה ישר בקריאה ראשונה.",
     "הצעת ועדה": "ועדות מסוימות בכנסת רשאיות ליזום חוקים בנושאים שהוגדרו להן, כמו בחירות וחוקי יסוד. ההצעה מתחילה בקריאה ראשונה.",
+    "לפי דיווחים": "הפריט לא נלקח ממקור רשמי, אלא ממה שדווח באתרי חדשות. הוא מוצג רק אם לפחות שני כלי תקשורת מקבוצות בעלות שונות דיווחו עליו, ורק הפעולה עצמה, בלי פרשנות. לכל פריט מצורפים קישורים לכל הכתבות.",
     "מליאה": "ישיבה של כל חברי הכנסת. במליאה מתקיימות ההצבעות על הצעות חוק בכל הקריאות, ועל החלטות כמו הבעת אמון בממשלה.",
     "הסתייגות": "הצעה לשנות את נוסח החוק שנדחתה בוועדה. מי שהגיש אותה רשאי להעלות אותה להצבעה במליאה בקריאה השנייה.",
     "דין רציפות": "החלטה שמאפשרת להמשיך בכנסת חדשה הצעה שעברה קריאה ראשונה בכנסת הקודמת, מהשלב שבו נעצרה.",
@@ -126,6 +128,8 @@ def days_with_activity(con, knesset):
             for d in s.get("KNS_DocumentCommitteeSession", []):
                 if d["GroupTypeID"] in (23, 106, 85):
                     dates.add(d["LastUpdatedDate"][:10])
+    from . import news
+    dates |= set(news.days(con))
     start = min((b["LastUpdatedDate"][:10] for b in db.all_of(con, "KNS_Bill")), default="2000-01-01")
     today = _israel_now().date().isoformat()
     return sorted(d for d in dates if d and start <= d <= today)
@@ -182,12 +186,16 @@ def build(con, out="site"):
         counts["ועדות"] = len(sessions); counts["פרוטוקולים שפורסמו"] = len(published)
         topic_counts = {g: collections.Counter(c["topic"] for c in cards if c["group"] == g) for g in counts}
         intro = day_intro(cards, sessions)
-        ctx = dict(day=day, heb=heb_date(day), cards=cards, sessions=sessions, cancelled=cancelled, published=published,
+        from . import news
+        gov = news.for_day(con, day)
+        if gov:
+            intro = (intro + " " if intro else "") + f"בתקשורת דווחו {len(gov)} פעולות ממשלה שאומתו בשני מקורות לפחות."
+        ctx = dict(day=day, gov=gov, heb=heb_date(day), cards=cards, sessions=sessions, cancelled=cancelled, published=published,
                    counts=counts, topic_counts=topic_counts, intro=intro,
                    prev=days[i - 1] if i else None, next=days[i + 1] if i + 1 < len(days) else None)
         page = env.get_template("day.html").render(root="../", here=f"{day}.html", **ctx)
         open(f"{out}/day/{day}.html", "w").write(page)
-        if cards or sessions or published:
+        if cards or sessions or published or gov:
             archive.append(dict(day=day, heb=heb_date(day), intro=intro))
         if i == len(days) - 1:
             open(f"{out}/index.html", "w").write(env.get_template("day.html").render(root="", here="index.html", is_index=True, **ctx))

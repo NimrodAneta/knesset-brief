@@ -3,7 +3,7 @@ import argparse
 from knesset_brief import db, sync
 
 ap = argparse.ArgumentParser()
-ap.add_argument("cmd", choices=["sync", "events", "brief", "site", "topics", "summarize"])
+ap.add_argument("cmd", choices=["sync", "events", "brief", "site", "topics", "summarize", "news"])
 ap.add_argument("day", nargs="?")
 ap.add_argument("--since")
 ap.add_argument("--db", default="knesset.db")
@@ -41,3 +41,11 @@ elif a.cmd == "summarize":
 elif a.cmd == "topics":
     from knesset_brief import topics
     topics.classify(con)
+elif a.cmd == "news":
+    from knesset_brief import news, summarize
+    news.fetch(con)
+    if summarize.available():
+        news.extract(con)
+        news.cluster(con)
+    else:
+        print("news: no API key, extraction skipped")
