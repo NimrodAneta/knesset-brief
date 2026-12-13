@@ -210,6 +210,9 @@ def cluster(con, log=print):
         if len(groups) < 2:
             continue  # rule 2: verified by at least two independent outlets
         multi += 1
+        if g.get("kind") not in KINDS:  # fall back to the kind most members were given
+            import collections
+            g["kind"] = collections.Counter(json.loads(m[6])["kind"] for m in members).most_common(1)[0][0]
         if not line or LOADED.search(line) or g.get("kind") not in KINDS:
             log(f"news: dropped verified group ({g.get('kind')}): {line[:80]}")
             continue
