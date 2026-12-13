@@ -232,7 +232,14 @@ def for_day(con, day):
         rows = con.execute("SELECT kind,line,ref,sources FROM gov_reported WHERE day=? ORDER BY kind", (day,)).fetchall()
     except Exception:
         return []
-    return [dict(kind=k, line=l, ref=r, sources=json.loads(s)) for k, l, r, s in rows]
+    out = []
+    for k, l, r, s in rows:
+        seen, srcs = set(), []
+        for x in json.loads(s):  # one link per outlet
+            if x["outlet"] not in seen:
+                seen.add(x["outlet"]); srcs.append(x)
+        out.append(dict(kind=k, line=l, ref=r, sources=srcs))
+    return out
 
 
 def days(con):
