@@ -45,7 +45,9 @@ elif a.cmd == "news":
     from knesset_brief import news, summarize
     news.fetch(con)
     if summarize.available():
-        news.extract(con)
-        news.cluster(con)
+        if news.extract(con):  # grouping is the costly step: only when there are new actions
+            news.cluster(con)
+        else:
+            print("news: no new actions, grouping skipped")
     else:
         print("news: no API key, extraction skipped")

@@ -204,6 +204,7 @@ def extract(con, log=print):
                 con.execute("UPDATE news_items SET checked=?, action=NULL WHERE id=?", (EXTRACT_V, r[0]))
         con.commit()
     log(f"news: checked {len(rows)} items, {found} reported actions")
+    return found
 
 
 def cluster(con, log=print):
