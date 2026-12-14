@@ -45,7 +45,8 @@ elif a.cmd == "news":
     from knesset_brief import news, summarize
     news.fetch(con)
     if summarize.available():
-        if news.extract(con):  # grouping is the costly step: only when there are new actions
+        news.extract(con)
+        if news.needs_grouping(con):  # grouping is the costly step: only after new actions, or a failed attempt
             news.cluster(con)
         else:
             print("news: no new actions, grouping skipped")

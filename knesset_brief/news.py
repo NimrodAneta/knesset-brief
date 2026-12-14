@@ -143,6 +143,7 @@ basis: "רשמי" רק אם הטקסט מציג את הפעולה כמעשה פ�
 
 CLUSTER = """לפניך פעולות ממשלה שחולצו מכתבות באתרי חדשות שונים. קבץ יחד פעולות שמתארות את אותה פעולה עצמה (אותו גורם, אותה פעולה, אותו מושא), גם אם הן מנוסחות אחרת.
 כל מזהה חייב להופיע בדיוק בקבוצה אחת. פעולה שאין לה מקבילה היא קבוצה של מזהה אחד.
+כדי לחסוך: כתוב line ו-context רק לקבוצה שיש בה שני אתרים שונים לפחות, או מזהה אחד המסומן "רשמי". לשאר הקבוצות החזר רק ids.
 פעולות דומות אבל שונות (למשל שני מינויים שונים, או שתי החלטות שונות של אותה ישיבה) הן קבוצות נפרדות.
 
 החלפה של בעל תפקיד (סיום תפקידו של אחד ומינוי אחר במקומו) היא פעולה אחת: קבץ יחד את הדיווחים על הסיום ועל המינוי.
@@ -170,13 +171,27 @@ LOADED = re.compile(r"עוינ|קיצוני|מקורב|סערה|דרמטי|שע�
 
 def _ask(model, prompt, max_tokens=8000):
     import anthropic
-    msg = anthropic.Anthropic().messages.create(model=model, max_tokens=max_tokens,
-                                                messages=[{"role": "user", "content": prompt}])
+    with anthropic.Anthropic().messages.stream(model=model, max_tokens=max_tokens,
+                                               messages=[{"role": "user", "content": prompt}]) as st:
+        msg = st.get_final_message()
     text = "".join(b.text for b in msg.content if b.type == "text")
     s, e = text.find("{"), text.rfind("}")
     if s < 0 or msg.stop_reason == "max_tokens":
         raise ValueError(f"no complete JSON (stop={msg.stop_reason})")
     return json.loads(text[s:e + 1])
+
+
+def _flag(con, name, value=None):
+    con.execute("CREATE TABLE IF NOT EXISTS news_meta(k TEXT PRIMARY KEY, v TEXT)")
+    if value is None:
+        r = con.execute("SELECT v FROM news_meta WHERE k=?", (name,)).fetchone()
+        return r[0] if r else None
+    con.execute("INSERT OR REPLACE INTO news_meta VALUES(?,?)", (name, value))
+    con.commit()
+
+
+def needs_grouping(con):
+    return _flag(con, "grouping_pending") != "0"  # unknown counts as pending
 
 
 def extract(con, log=print):
@@ -204,6 +219,8 @@ def extract(con, log=print):
                 con.execute("UPDATE news_items SET checked=?, action=NULL WHERE id=?", (EXTRACT_V, r[0]))
         con.commit()
     log(f"news: checked {len(rows)} items, {found} reported actions")
+    if found:
+        _flag(con, "grouping_pending", "1")
     return found
 
 
@@ -214,12 +231,12 @@ def cluster(con, log=print):
     if len(rows) < 2:
         return
     by_id = {r[0]: r for r in rows}
-    listing = "\n".join(f'{r[0]} | {r[1]} | {r[5]} | פעולה: {json.loads(r[6])["action"]}\n   מקור: {r[3]}' + (f' — {r[7][:400]}' if r[7] else "") for r in rows)
+    listing = "\n".join(f'{r[0]} | {r[1]} | {r[5]} | {"רשמי" if json.loads(r[6]).get("basis") == "רשמי" else "דיווח"} | פעולה: {json.loads(r[6])["action"]}\n   מקור: {r[3]}' + (f' — {r[7][:400]}' if r[7] else "") for r in rows)
     try:
-        out = _ask(CLUSTER_MODEL, CLUSTER.format(items=listing), max_tokens=12000)
+        out = _ask(CLUSTER_MODEL, CLUSTER.format(items=listing), max_tokens=20000)
     except Exception as e:
         log(f"news: cluster failed: {type(e).__name__}: {str(e)[:150]}")
-        return
+        return  # stays pending, so the next run tries again
     con.execute("DELETE FROM gov_reported WHERE day>=?", (since,))
     kept, multi, seen = 0, 0, set()
     for g in out.get("groups", []):
@@ -246,6 +263,7 @@ def cluster(con, log=print):
                      "2+" if len(groups) >= 2 else "1", json.dumps(context, ensure_ascii=False)))
         kept += 1
     con.commit()
+    _flag(con, "grouping_pending", "0")
     missing = len(by_id) - len(seen & set(by_id))
     log(f"news: {len(rows)} actions, {multi} eligible, {kept} published, {missing} ids not grouped")
 
