@@ -26,6 +26,7 @@
   <nav id="side" class="side" aria-label="ניווט">
     <a class="navlink {% if is_index %}on{% endif %}" href="{{ root }}index.html">היום</a>
     <a class="navlink" href="{{ root }}archive.html">ארכיון סקירות</a>
+    <a class="navlink" href="{{ root }}coverage.html">עוד לא פורסם רשמית</a>
     <a class="navlink" href="{{ root }}active.html">הצעות חוק פעילות</a>
     <button type="button" class="navlink howlink" data-how>איך זה עובד? הסבר על האתר</button>
     <div class="sect"><i class="dot k"></i>הכנסת{% if counts is defined %} · פעילות ביום הזה{% endif %}</div>
@@ -57,7 +58,7 @@
   </nav>
   <main class="main">{% block main %}{% endblock %}</main>
 </div>
-<footer class="foot">המידע על הכנסת נאסף מהמאגרים הרשמיים שלה. פעולות הממשלה המסומנות "לפי דיווחים" נלקחו מאתרי חדשות ואומתו לפי הכללים שבמילון המונחים. סיכומים המסומנים "סיכום AI" נכתבו על ידי בינה מלאכותית ומבוססים על ציטוטים מהמקור. עודכן {{ built }}.</footer>
+<footer class="foot">המידע על הכנסת נאסף מהמאגרים הרשמיים שלה. פריטים המסומנים "לפי דיווחים" נלקחו מאתרי חדשות, מוצגים בנפרד מהמידע הרשמי ואומתו לפי הכללים שבמילון המונחים. סיכומים המסומנים "סיכום AI" נכתבו על ידי בינה מלאכותית ומבוססים על ציטוטים מהמקור. עודכן {{ built }}.</footer>
 
 <dialog id="welcome" aria-labelledby="w1">
   <form method="dialog" class="wclose"><button aria-label="סגירה">דלג</button></form>

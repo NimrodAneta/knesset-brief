@@ -48,7 +48,9 @@ elif a.cmd == "news":
         news.extract(con)
         if news.needs_grouping(con):  # grouping is the costly step: only after new actions, or a failed attempt
             news.cluster(con)
-        else:
-            print("news: no new actions, grouping skipped")
+        news.match(con)
+        gap = news.coverage(con)
+        print(f"news: coverage check: {len(gap)} reported Knesset actions without official data"
+              + (f", {sum(1 for g in gap if g['age'] >= 3)} of them 3+ days old" if gap else ""))
     else:
         print("news: no API key, extraction skipped")

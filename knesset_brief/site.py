@@ -56,7 +56,7 @@ GLOSSARY = {
     "הצעה פרטית": "הצעה של חבר כנסת או קבוצת חברי כנסת. לפני הקריאה הטרומית ועדת השרים לחקיקה קובעת את עמדת הממשלה עליה. אחרי שהיא עוברת בטרומית היא נדונה בוועדה הרלוונטית, עוברת קריאה ראשונה, חוזרת לוועדה ומגיעה לקריאה שנייה ושלישית.",
     "הצעה ממשלתית": "הצעה שהממשלה מגישה, בדרך כלל אחרי שתזכיר חוק פורסם להערות הציבור. היא מתחילה ישר בקריאה ראשונה.",
     "הצעת ועדה": "ועדות מסוימות בכנסת רשאיות ליזום חוקים בנושאים שהוגדרו להן, כמו בחירות וחוקי יסוד. ההצעה מתחילה בקריאה ראשונה.",
-    "לפי דיווחים": "הפריט לא נלקח ממקור רשמי, אלא ממה שדווח באתרי חדשות. הוא מוצג רק אם שני כלי תקשורת מקבוצות שונות דיווחו עליו, או אם כלי אחד דיווח על מעשה רשמי של הגוף עצמו. מוצגת רק הפעולה, בלי פרשנות, עם קישורים לכל הכתבות.",
+    "לפי דיווחים": "הפריט לא נלקח ממקור רשמי, אלא ממה שדווח באתרי חדשות. בכנסת הוא מוצג רק עד שהכנסת מפרסמת את המידע הרשמי, ואז הוא מוחלף בו. הוא מוצג רק אם שני כלי תקשורת מקבוצות שונות דיווחו עליו, או אם כלי אחד דיווח על מעשה רשמי של הגוף עצמו. מוצגת רק הפעולה, בלי פרשנות, עם קישורים לכל הכתבות.",
     "מקור אחד": "דווח בכלי תקשורת אחד בלבד, על מעשה רשמי של הגוף עצמו: הודעה שלו, החלטה שפורסמה או צו שנחתם. ידיעות שנשענות על גורמים אנונימיים, הדלפות או הערכות לא מוצגות על סמך מקור אחד.",
     "מליאה": "ישיבה של כל חברי הכנסת. במליאה מתקיימות ההצבעות על הצעות חוק בכל הקריאות, ועל החלטות כמו הבעת אמון בממשלה.",
     "הסתייגות": "הצעה לשנות את נוסח החוק שנדחתה בוועדה. מי שהגיש אותה רשאי להעלות אותה להצבעה במליאה בקריאה השנייה.",
@@ -189,18 +189,24 @@ def build(con, out="site"):
         intro = day_intro(cards, sessions)
         from . import news
         gov = news.for_day(con, day)
+        krep = news.for_day(con, day, "כנסת")
+        if krep:
+            intro = (intro + " " if intro else "") + f"בתקשורת דווחו {len(krep)} הכרעות בכנסת שעוד לא פורסמו במאגר הרשמי."
         if gov:
             intro = (intro + " " if intro else "") + f"בתקשורת דווחו {len(gov)} פעולות ממשלה שעומדות בכללי האימות."
-        ctx = dict(day=day, gov=gov, heb=heb_date(day), cards=cards, sessions=sessions, cancelled=cancelled, published=published,
+        ctx = dict(day=day, gov=gov, krep=krep, heb=heb_date(day), cards=cards, sessions=sessions, cancelled=cancelled, published=published,
                    counts=counts, topic_counts=topic_counts, intro=intro,
                    prev=days[i - 1] if i else None, next=days[i + 1] if i + 1 < len(days) else None)
         page = env.get_template("day.html").render(root="../", here=f"{day}.html", **ctx)
         open(f"{out}/day/{day}.html", "w").write(page)
-        if cards or sessions or published or gov:
+        if cards or sessions or published or gov or krep:
             archive.append(dict(day=day, heb=heb_date(day), intro=intro))
         if i == len(days) - 1:
             open(f"{out}/index.html", "w").write(env.get_template("day.html").render(root="", here="index.html", is_index=True, **ctx))
     open(f"{out}/archive.html", "w").write(env.get_template("archive.html").render(root="", days=list(reversed(archive))))
+    from . import news
+    gap = [dict(g, heb=heb_date(g["day"])) for g in news.coverage(con)]
+    open(f"{out}/coverage.html", "w").write(env.get_template("coverage.html").render(root="", gap=gap))
 
     # ---- bill pages + active list + search index
     groups = {k: [] for k, *_ in STAGE_GROUPS}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}עוד לא פורסם רשמית – סקירת הכנסת{% endblock %}
+{% block main %}
+<h1>עוד לא פורסם רשמית</h1>
+<p class="mut">הכרעות בכנסת שדווחו בתקשורת, אבל עדיין לא מופיעות במאגר הרשמי של הכנסת. בדרך כלל זה עניין של זמן: הכנסת מפרסמת הצבעות ופרוטוקולים באיחור של ימים. כשהמידע הרשמי מתפרסם, הפריט יורד מהרשימה. פריט שנשאר כאן הרבה זמן עשוי להעיד על משהו שהאתר מפספס.</p>
+<div class="stack">
+{% for g in gap %}
+  <div class="box reported">
+    <div class="chips"><span class="chip line">{{ g.kind }}</span><span class="mut sm">{{ g.heb }} · {% if g.age == 0 %}היום{% elif g.age == 1 %}אתמול{% else %}לפני {{ g.age }} ימים{% endif %}</span>{% if g.single %}<span class="mut sm">מקור אחד</span>{% endif %}</div>
+    <b>{{ g.line }}</b>
+    <div class="meta srcs">דווח ב: {% for s in g.sources %}<a href="{{ s.link }}" title="{{ s.title }}">{{ s.outlet }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  </div>
+{% else %}
+  <div class="empty">כל ההכרעות שדווחו כבר מופיעות במאגר הרשמי.</div>
+{% endfor %}
+</div>
+{% endblock %}

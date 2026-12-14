@@ -1,4 +1,7 @@
-"""Government actions as reported in the news.
+"""Government and Knesset actions as reported in the news.
+
+Kept apart from the official data at every step: own tables, own section on the page, own label.
+A reported Knesset action is hidden once the Knesset's official data shows the same event.
 
 Interim layer until gov.il can be read directly. Rules (set by the project owner):
 1. Distil the action only: no direct or implied interpretation.
@@ -21,7 +24,7 @@ from . import db
 
 UA = "knesset-brief (github.com/NimrodAneta/knesset-brief)"
 EXTRACT_MODEL = "claude-sonnet-5-5"
-EXTRACT_V = 3  # items checked with an older prompt are checked again
+EXTRACT_V = 4  # items checked with an older prompt are checked again
 CLUSTER_MODEL = "claude-sonnet-5-5"
 WINDOW_DAYS = 3
 
@@ -41,7 +44,11 @@ FEEDS = [
     ("i24NEWS", "i24NEWS", "https://www.i24news.tv/he/rss"),
 ]
 
-KINDS = ["החלטת ממשלה", "מינוי", "תקנות וצווים", "תקציב וכספים", "הסכם", "מדיניות", "הצהרה חריגה"]
+GOV_KINDS = ["החלטת ממשלה", "מינוי", "תקנות וצווים", "תקציב וכספים", "הסכם", "מדיניות", "הצהרה חריגה"]
+KNESSET_KINDS = ["הצבעה במליאה", "החלטת ועדה", "בחירה בכנסת"]
+KINDS = GOV_KINDS + KNESSET_KINDS
+MATCH_MODEL = "claude-haiku-5-5"
+MATCH_DAYS = 21  # official Knesset data can lag by weeks
 
 
 def _clean(s):
@@ -82,6 +89,10 @@ def setup(con):
         sources TEXT, created TEXT);
     """)
     cols = [r[1] for r in con.execute("PRAGMA table_info(gov_reported)")]
+    if "branch" not in cols:
+        con.execute("ALTER TABLE gov_reported ADD COLUMN branch TEXT DEFAULT 'ממשלה'")
+    if "official" not in cols:
+        con.execute("ALTER TABLE gov_reported ADD COLUMN official TEXT DEFAULT ''")
     if "verified" not in cols:
         con.execute("ALTER TABLE gov_reported ADD COLUMN verified TEXT DEFAULT '2+'")
     if "context" not in cols:
@@ -112,10 +123,12 @@ def fetch(con, log=print):
     log(f"news: {new} new items")
 
 
-EXTRACT = """לפניך כותרות ותקצירים מאתרי חדשות בישראל. המשימה: לזהות רק ידיעות שהעיקר שלהן הוא פעולה קונקרטית שממשלת ישראל כבר ביצעה.
+EXTRACT = """לפניך כותרות ותקצירים מאתרי חדשות בישראל. המשימה: לזהות רק ידיעות שהעיקר שלהן הוא פעולה קונקרטית שכבר בוצעה, של ממשלת ישראל או של הכנסת.
 
-מי נחשב: ממשלת ישראל, ראש הממשלה, שרים, משרדי הממשלה, ורשויות מדינה (כמו רשות המסים, רשות התחרות, הפיקוח על הבנקים, הביטוח הלאומי).
-לא נחשבים (סמן null): ממשלות וגופים של מדינות אחרות; הכנסת וכל מה שקורה בה (השבעה, הצבעות, התפטרות מהכנסת, החוק הנורבגי); בתי משפט; המשטרה וצה"ל ופעולותיהם המבצעיות; רשויות מקומיות; חברות פרטיות; מפלגות.
+ממשלה: ממשלת ישראל, ראש הממשלה, שרים, משרדי הממשלה, ורשויות מדינה (כמו רשות המסים, רשות התחרות, הפיקוח על הבנקים, הביטוח הלאומי).
+כנסת: רק הכרעות פורמליות. הצבעה במליאה (קריאה טרומית, ראשונה, שנייה ושלישית, אמון בממשלה, אישור הרכב ועדות); החלטה של ועדה (אישור הצעה לקריאה, אישור צו, תקנות או העברה תקציבית, דחייה); בחירת יו"ר ועדה או בעל תפקיד בכנסת.
+  לא מהכנסת: נאומים, הגשת הצעות חוק, דיונים שלא הסתיימו בהחלטה, עימותים, השבעה, התפטרות מהכנסת והחוק הנורבגי.
+לא נחשבים (סמן null): ממשלות וגופים של מדינות אחרות; בתי משפט; המשטרה וצה"ל ופעולותיהם המבצעיות; רשויות מקומיות; חברות פרטיות; מפלגות.
 
 פעולה קונקרטית שכבר בוצעה: החלטה שאושרה, צו או תקנות שנחתמו, מינוי או סיום תפקיד של בעל תפקיד בכיר, הקצאת תקציב, שינוי מס, אגרה או תעריף, חתימה על הסכם, אישור או דחייה של עסקה או בקשה, הנחיה רשמית שפורסמה, צעד דיפלומטי שבוצע (כמו החזרת שגריר).
 
@@ -132,7 +145,7 @@ EXTRACT = """לפניך כותרות ותקצירים מאתרי חדשות בי
 - כשהמקורות עשויים לתאר את אותה פעולה במילים שנויות במחלוקת (כמו "הדיח" מול "החליף"), בחר את המילה הנייטרלית.
 - אל תוסיף פרטים שאינם בכותרת או בתקציר.
 
-kind אחד מ: {kinds}.
+kind: לפעולה של הממשלה אחד מ: {gov_kinds}. לפעולה של הכנסת אחד מ: {knesset_kinds}.
 ref: מספר החלטת ממשלה או שם מסמך רשמי, רק אם מופיע במפורש; אחרת "".
 basis: "רשמי" רק אם הטקסט מציג את הפעולה כמעשה פורמלי של הגוף עצמו שכבר פורסם: הודעה של הגוף, החלטה שפורסמה, צו או מסמך שנחתם, אישור רשמי. אחרת "דיווח": למשל כשהידיעה נשענת על גורמים אנונימיים, הדלפה, "פרסום ראשון", "נודע", "לפי גורמים", או כשלא ברור מה המקור.
 
@@ -141,7 +154,7 @@ basis: "רשמי" רק אם הטקסט מציג את הפעולה כמעשה פ�
 הפריטים:
 {items}"""
 
-CLUSTER = """לפניך פעולות ממשלה שחולצו מכתבות באתרי חדשות שונים. קבץ יחד פעולות שמתארות את אותה פעולה עצמה (אותו גורם, אותה פעולה, אותו מושא), גם אם הן מנוסחות אחרת.
+CLUSTER = """לפניך פעולות של הממשלה ושל הכנסת שחולצו מכתבות באתרי חדשות שונים. קבץ יחד פעולות שמתארות את אותה פעולה עצמה (אותו גורם, אותה פעולה, אותו מושא), גם אם הן מנוסחות אחרת.
 כל מזהה חייב להופיע בדיוק בקבוצה אחת. פעולה שאין לה מקבילה היא קבוצה של מזהה אחד.
 כדי לחסוך: כתוב line ו-context רק לקבוצה שיש בה שני אתרים שונים לפחות, או מזהה אחד המסומן "רשמי". לשאר הקבוצות החזר רק ids.
 פעולות דומות אבל שונות (למשל שני מינויים שונים, או שתי החלטות שונות של אותה ישיבה) הן קבוצות נפרדות.
@@ -149,7 +162,7 @@ CLUSTER = """לפניך פעולות ממשלה שחולצו מכתבות באת
 החלפה של בעל תפקיד (סיום תפקידו של אחד ומינוי אחר במקומו) היא פעולה אחת: קבץ יחד את הדיווחים על הסיום ועל המינוי.
 
 לכל קבוצה כתוב line: משפט אחד נייטרלי בזמן עבר. כלול פרט שמופיע לפחות במקור אחד בקבוצה, אם אף מקור אחר לא סותר אותו (למשל שם התפקיד המדויק). אם המקורות סותרים זה את זה בפרט מסוים, השמט את הפרט.
-kind: הסוג הנפוץ בקבוצה. ref: מספר החלטה או מסמך רשמי רק אם מופיע באחד המקורות.
+kind: הסוג הנפוץ בקבוצה (פעולת ממשלה ופעולת כנסת לעולם לא באותה קבוצה). ref: מספר החלטה או מסמך רשמי רק אם מופיע באחד המקורות.
 
 ב-line: אל תאמץ תיאורים טעונים מהמקורות לאנשים, למדינות או לקבוצות, ובחר במילה הנייטרלית כשהמקורות מתארים את הפעולה במילים שונות.
 
@@ -204,7 +217,7 @@ def extract(con, log=print):
         batch = rows[i:i + 40]
         listing = "\n".join(f"{n}. {r[1]}" + (f" — {r[2][:300]}" if r[2] else "") for n, r in enumerate(batch))
         try:
-            out = _ask(EXTRACT_MODEL, EXTRACT.format(kinds=", ".join(KINDS), items=listing))
+            out = _ask(EXTRACT_MODEL, EXTRACT.format(gov_kinds=", ".join(GOV_KINDS), knesset_kinds=", ".join(KNESSET_KINDS), items=listing))
         except Exception as e:
             log(f"news: extract batch failed: {type(e).__name__}: {str(e)[:150]}")
             continue
@@ -260,12 +273,14 @@ def cluster(con, log=print):
         sources = [dict(outlet=m[1], title=m[3], link=m[4], at=m[5]) for m in sorted(members, key=lambda m: m[5])]
         key = hashlib.sha1("|".join(sorted(m[0] for m in members)).encode()).hexdigest()[:16]
         context = _checked_context(g.get("context"), {m[0]: m for m in members})
-        con.execute("INSERT OR REPLACE INTO gov_reported VALUES(?,?,?,?,?,?,?,?,?)",
+        branch = "כנסת" if g["kind"] in KNESSET_KINDS else "ממשלה"
+        con.execute("INSERT OR REPLACE INTO gov_reported(id,day,kind,line,ref,sources,created,verified,context,branch,official) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                     (key, first[:10], g["kind"], line, g.get("ref", ""), json.dumps(sources, ensure_ascii=False), db.now(),
-                     "2+" if len(groups) >= 2 else "1", json.dumps(context, ensure_ascii=False)))
+                     "2+" if len(groups) >= 2 else "1", json.dumps(context, ensure_ascii=False), branch, ""))
         kept += 1
     con.commit()
     _flag(con, "grouping_pending", "0")
+    _flag(con, "official_fp", "")  # new groups: match them against the official data
     missing = len(by_id) - len(seen & set(by_id))
     log(f"news: {len(rows)} actions, {multi} eligible, {kept} published, {missing} ids not grouped")
 
@@ -293,9 +308,10 @@ def _checked_context(items, members):
     return out
 
 
-def for_day(con, day):
+def for_day(con, day, branch="ממשלה"):
     try:
-        rows = con.execute("SELECT kind,line,ref,sources,verified,context FROM gov_reported WHERE day=? ORDER BY verified DESC, kind", (day,)).fetchall()
+        rows = con.execute("SELECT kind,line,ref,sources,verified,context FROM gov_reported WHERE day=? AND branch=? AND official=''"
+                           " ORDER BY verified DESC, kind", (day, branch)).fetchall()
     except Exception:
         return []
     out = []
@@ -311,6 +327,87 @@ def for_day(con, day):
 
 def days(con):
     try:
-        return [r[0] for r in con.execute("SELECT DISTINCT day FROM gov_reported")]
+        return [r[0] for r in con.execute("SELECT DISTINCT day FROM gov_reported WHERE official=''")]
     except Exception:
         return []
+
+
+# official events that carry an outcome; a session merely scheduled does not replace a reported decision
+OUTCOME_KINDS = {"bill_vote", "plenum_vote", "status_change", "published"}
+
+MATCH = """לפניך פעולות של הכנסת כפי שדווחו בתקשורת, ורשימת אירועים מהמאגר הרשמי של הכנסת.
+לכל פעולה מדווחת, מצא את האירוע הרשמי שמתעד את אותה הכרעה עצמה (אותה הצבעה, אותה החלטה, אותה בחירה), אם קיים.
+התאמה רק כשברור שמדובר באותו דבר. אירוע רשמי באותו נושא שלא מתעד את ההכרעה עצמה אינו התאמה. בספק: "".
+
+החזר JSON בלבד: {{"matches":[{{"id":"...","event":"<מזהה אירוע רשמי או ריק>"}}]}}
+
+פעולות מדווחות:
+{reported}
+
+אירועים רשמיים:
+{official}"""
+
+
+def _official_candidates(con, first_day):
+    from . import events
+    out, d = [], dt.date.fromisoformat(first_day) - dt.timedelta(days=1)
+    while d <= dt.date.today():
+        for ev in events.for_day(con, d.isoformat()):
+            has_outcome = ev["kind"] in OUTCOME_KINDS or (
+                ev["kind"] == "committee_session" and any(x["type"] in ("החלטות ועדה", "מסקנות ועדה") for x in ev["facts"].get("documents", [])))
+            if not has_outcome:
+                continue
+            key = f'{ev["kind"]}:{ev["entity_id"]}:{ev["date"]}'
+            title = ev["title"]
+            if ev["kind"] in ("committee_session", "published"):
+                # the agenda says what was discussed, not what was decided: describe it by what its summary found
+                r = con.execute("SELECT json FROM summaries WHERE key LIKE ? ORDER BY created_at DESC LIMIT 1", (key + ":%",)).fetchone()
+                card = (json.loads(r[0]).get("card") or {}) if r else {}
+                if not card.get("title"):
+                    continue
+                title = f'{ev["facts"].get("committee", "")}: {card["title"]}'
+            out.append((key, f'{ev["date"]} | {title[:200]}'))
+        d += dt.timedelta(days=1)
+    return out
+
+
+def match(con, log=print):
+    """Hide a reported Knesset action once the official data records the same event."""
+    since = (dt.date.today() - dt.timedelta(days=MATCH_DAYS)).isoformat()
+    try:
+        rows = con.execute("SELECT id,day,line FROM gov_reported WHERE branch='כנסת' AND official='' AND day>=?", (since,)).fetchall()
+    except Exception:
+        return
+    if not rows:
+        return
+    cands = _official_candidates(con, min(r[1] for r in rows))
+    fp = hashlib.sha1(("|".join(k for k, _ in cands) + "#" + "|".join(sorted(r[0] for r in rows))).encode()).hexdigest()
+    if _flag(con, "official_fp") == fp:
+        return  # nothing new on either side since the last check
+    if cands:
+        try:
+            out = _ask(MATCH_MODEL, MATCH.format(reported="\n".join(f"{r[0]} | {r[1]} | {r[2]}" for r in rows),
+                                                 official="\n".join(f"{k} | {t}" for k, t in cands[:400])))
+            keys = {k for k, _ in cands}
+            hit = 0
+            for m in out.get("matches", []):
+                if m.get("event") in keys:
+                    con.execute("UPDATE gov_reported SET official=? WHERE id=?", (m["event"], m.get("id")))
+                    hit += 1
+            con.commit()
+            log(f"news: {hit} reported Knesset actions now covered by official data")
+        except Exception as e:
+            log(f"news: match failed: {type(e).__name__}: {str(e)[:150]}")
+            return
+    _flag(con, "official_fp", fp)
+
+
+def coverage(con):
+    """Reported Knesset actions that the official data does not show yet, oldest first."""
+    try:
+        rows = con.execute("SELECT day,kind,line,sources,verified FROM gov_reported WHERE branch='כנסת' AND official='' ORDER BY day").fetchall()
+    except Exception:
+        return []
+    today = dt.date.today()
+    return [dict(day=d, kind=k, line=l, single=(v == "1"), age=(today - dt.date.fromisoformat(d)).days,
+                 sources=list({x["outlet"]: x for x in json.loads(s)}.values())) for d, k, l, s, v in rows]
