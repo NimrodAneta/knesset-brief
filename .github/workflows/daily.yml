@@ -2,11 +2,9 @@ name: daily-brief
 
 on:
   schedule:
-    # Sunday-Thursday: every three hours, 05:17-23:17 Israel winter time (UTC+2)
     # hourly: GitHub often delays or skips scheduled runs, so frequent slots keep the site current.
     # A run that finds nothing new costs nothing.
     - cron: "7 * * * *"
-    # Friday and Saturday: once a day
   workflow_dispatch: {}
   push:
     branches: [main]
