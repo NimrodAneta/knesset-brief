@@ -155,6 +155,8 @@ kind: הסוג הנפוץ בקבוצה. ref: מספר החלטה או מסמך �
 
 context: עד שני משפטים קצרים שמסבירים לקורא את הפעולה: מי האנשים (תפקידם הקודם, ניסיונם), מה הגוף או הכלי (מה זה צו מניעה, מה תפקיד הגוף), ומה הרקע המיידי. רק מידע שכתוב במקורות שבקבוצה, לא מהידע שלך.
 - בלי מניעים, הערכות, תגובות, ביקורת, תחזיות או "המשמעות היא".
+- בלי טענות על אנשים: חשדות, חקירות, פרשיות, מעורבות בפרשה, כתבי אישום. גם אם הן מופיעות במקור.
+- בלי ניסוחים דרמטיים כמו "ברגע האחרון".
 - לכל משפט צרף quote: קטע של 3 עד 12 מילים שמופיע מילה במילה באחד המקורות, ו-src: המזהה של אותו מקור.
 - אם המקורות לא מספקים רקע עובדתי, החזר רשימה ריקה. אל תמלא.
 
@@ -272,6 +274,10 @@ def _norm(t):
     return re.sub(r"[\"'״׳`]", "", re.sub(r"\s+", " ", t or "")).strip()
 
 
+# claims about people that a one-line background must never carry
+ALLEGATION = re.compile(r"פרשת|פרשה|חשד|נחקר|כתב אישום|מעורבות|הורחק|הודח|ברגע האחרון")
+
+
 def _checked_context(items, members):
     """Keep a background sentence only if its quote appears word for word in the source it names."""
     out = []
@@ -280,7 +286,7 @@ def _checked_context(items, members):
             continue
         m = members.get(c.get("src"))
         text, quote = (c.get("text") or "").strip(), _norm(c.get("quote"))
-        if not m or not text or len(quote.split()) < 3 or LOADED.search(text) or SPECULATIVE.search(text):
+        if not m or not text or len(quote.split()) < 3 or LOADED.search(text) or SPECULATIVE.search(text) or ALLEGATION.search(text):
             continue
         if quote in _norm(f"{m[3]} {m[7] or ''}"):
             out.append(text)
@@ -298,7 +304,8 @@ def for_day(con, day):
         for x in json.loads(s):  # one link per outlet
             if x["outlet"] not in seen:
                 seen.add(x["outlet"]); srcs.append(x)
-        out.append(dict(kind=k, line=l, ref=r, sources=srcs, single=(v == "1"), context=json.loads(c or "[]")))
+        ctx = [x for x in json.loads(c or "[]") if not ALLEGATION.search(x)]
+        out.append(dict(kind=k, line=l, ref=r, sources=srcs, single=(v == "1"), context=ctx))
     return out
 
 
