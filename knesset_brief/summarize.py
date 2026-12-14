@@ -159,8 +159,8 @@ def summarize(con, ev, cache=True):
         task = BILL_TASK if ev.get("stage") != "קריאה טרומית" else PRELIM_TASK
         blocks = [{"type": "text", "text": f"{task}\n\nנתונים רשמיים מהמאגר:\n{facts}\n\n{_sources_block(sources, labels)}"}]
     elif ev["kind"] == "committee_session" and any(d["type"] == "החלטות ועדה" for d in ev["facts"]["documents"]):
-        url = next(d["url"] for d in ev["facts"]["documents"] if d["type"] == "החלטות ועדה")
-        imgs = docs.pdf_page_images(url)
+        urls = [d["url"] for d in ev["facts"]["documents"] if d["type"] == "החלטות ועדה"]
+        imgs = [i for u in urls for i in docs.pdf_page_images(u)][:12]  # every decision document of the session
         sources, labels = {}, {}
         blocks = [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(i).decode()}} for i in imgs]
         blocks.append({"type": "text", "text": f"{DECISION_TASK}\n\nנתונים רשמיים:\n{facts}"})
