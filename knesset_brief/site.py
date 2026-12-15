@@ -113,6 +113,19 @@ def card_for(con, ev):
         summary = "הישיבה רשומה במאגר הכנסת, אבל ההצבעות שהתקיימו בה עוד לא פורסמו."
     elif ev["kind"] == "published":
         stage, result, kind, group, topic, link = f["doc_type"], "", "", "פרוטוקולים שפורסמו", "", f["url"]
+    elif ev["kind"] == "status_change":
+        bill = db.get(con, ev["entity"], ev["entity_id"]) or {}
+        sid = bill.get("StatusID")
+        key, stage = stage_group(sid)
+        group = "קריאה שנייה ושלישית" if key == "final" else stage
+        result = "התקבלה סופית" if sid == 118 else ""
+        kind = f'הצעה {bill.get("SubTypeDesc")}' if bill.get("SubTypeDesc") else ""
+        topic = topic_of(con, ev["entity_id"])
+        link = f'bill/{ev["entity_id"]}.html'
+        if not ai:
+            title = f'{f["name"]}: {f["to"]}'
+            summary = (f'מצב ההצעה במאגר הכנסת עודכן מ"{f["from"]}" ל"{f["to"]}". '
+                       "פרטי ההצבעה יתווספו כשהכנסת תפרסם אותם.")
     else:
         stage, result, kind, group, topic, link = "הצבעה במליאה", f'{f["yes"]} בעד, {f["no"]} נגד', "", "מליאה", "", ""
     return dict(title=title, summary=summary, ai=ai, stage=stage, result=result, ok=ev.get("passed", True),
@@ -179,7 +192,7 @@ def build(con, out="site"):
     archive = []
     for i, day in enumerate(days):
         evs = E.for_day(con, day)
-        cards = [card_for(con, e) for e in evs if e["kind"] in ("bill_vote", "plenum_vote", "plenum_session")]
+        cards = [card_for(con, e) for e in evs if e["kind"] in ("bill_vote", "plenum_vote", "plenum_session", "status_change")]
         sessions = [e for e in evs if e["kind"] == "committee_session" and not e["facts"]["cancelled"]]
         cancelled = [e for e in evs if e["kind"] == "committee_session" and e["facts"]["cancelled"]]
         published = [card_for(con, e) for e in evs if e["kind"] == "published"]
