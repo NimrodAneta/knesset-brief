@@ -20,9 +20,9 @@
   {% for c in cards %}
   <article class="card {% if c.importance >= 70 %}major{% endif %}" data-group="{{ c.group }}" data-topic="{{ c.topic }}">
     <div class="chips">
-      <button type="button" class="chip st" data-term="{{ c.stage }}">{{ c.stage }} <span aria-hidden="true">ⓘ</span></button>
+      {% if c.stage in GLOSSARY %}<button type="button" class="chip st" data-term="{{ c.stage }}">{{ c.stage }} <span aria-hidden="true">ⓘ</span></button>{% else %}<span class="chip st">{{ c.stage }}</span>{% endif %}
       {% if c.result %}<span class="chip {{ 'ok' if c.ok else 'no' }}">{{ c.result }}</span>{% endif %}
-      {% if c.kind %}<button type="button" class="chip line" data-term="{{ c.kind }}">{{ c.kind }} <span aria-hidden="true">ⓘ</span></button>{% endif %}
+      {% if c.kind %}{% if c.kind in GLOSSARY %}<button type="button" class="chip line" data-term="{{ c.kind }}">{{ c.kind }} <span aria-hidden="true">ⓘ</span></button>{% else %}<span class="chip line">{{ c.kind }}</span>{% endif %}{% endif %}
       {% if c.topic and c.topic != "לא סווג" %}<span class="mut sm">{{ c.topic }}</span>{% endif %}
     </div>
     <div class="tip" hidden></div>

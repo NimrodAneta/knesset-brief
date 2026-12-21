@@ -5,7 +5,7 @@
 <section class="box">
   <div class="chips">
     <span class="chip st">{{ group }}</span>
-    {% if b.kind %}<button type="button" class="chip line" data-term="הצעה {{ b.kind }}">הצעה {{ b.kind }} <span aria-hidden="true">ⓘ</span></button>{% endif %}
+    {% if b.kind %}{% if ("הצעה " ~ b.kind) in GLOSSARY %}<button type="button" class="chip line" data-term="הצעה {{ b.kind }}">הצעה {{ b.kind }} <span aria-hidden="true">ⓘ</span></button>{% else %}<span class="chip line">הצעה {{ b.kind }}</span>{% endif %}{% endif %}
     {% if b.topic != "לא סווג" %}<span class="mut sm">{{ b.topic }}</span>{% endif %}
   </div>
   <div class="tip" hidden></div>
