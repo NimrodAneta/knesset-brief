@@ -28,6 +28,7 @@
     <div class="tip" hidden></div>
     <h2>{{ c.title }}</h2>
     <p>{{ c.summary }}</p>
+    {% if c.bills %}<details class="blist"><summary>רשימת ההצעות ({{ c.bills|length }})</summary><ul>{% for i in c.bills %}<li><a href="{{ root }}{{ i.link }}">{{ i.name }}</a></li>{% endfor %}</ul></details>{% endif %}
     <div class="meta">
       {% if c.link %}<a class="more" href="{{ root }}{{ c.link }}">לעמוד ההצעה ←</a>{% endif %}
       <span class="tag off">רשמי</span>{% if c.ai %} <span class="tag ai">סיכום AI</span>{% endif %}

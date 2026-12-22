@@ -112,10 +112,14 @@ def plenum_events(con, day, knesset):
                                if d["ApplicationDesc"] == "PDF" and "רקע" not in d["GroupTypeDesc"]]))
         else:
             title = (final["VoteTitle"] or "").strip()
-            out.append(dict(kind="plenum_vote", importance=60 if final.get("IsNoConfidenceInGov") else 40, date=day,
+            no_conf = bool(final.get("IsNoConfidenceInGov")) or "אי אמון" in title
+            # a motion of no confidence needs 61 supporters (Basic Law: The Government, s. 28), not a simple majority
+            passed = tot["yes"] >= 61 if no_conf else tot["yes"] > tot["no"]
+            out.append(dict(kind="plenum_vote", importance=60 if no_conf else 40, date=day, passed=passed,
                             entity="KNS_PlenumVote", entity_id=final["Id"],
-                            title=f'{"אושרה" if tot["yes"] > tot["no"] else "לא אושרה"} במליאה: {title}',
-                            facts={**facts, "vote_title": title}, notes=notes, sources=[]))
+                            title=f'{"אושרה" if passed else "לא אושרה"} במליאה: {title}',
+                            facts={**facts, "vote_title": title, "no_confidence": no_conf}, notes=notes
+                            + (["הבעת אי אמון מחייבת רוב של 61 חברי כנסת לפחות."] if no_conf else []), sources=[]))
     return out
 
 
@@ -158,6 +162,32 @@ def published_events(con, day, knesset):
     return out
 
 
+MINISTER_POSITIONS = {39, 57, 40, 59, 50, 285079, 285080}  # minister, deputy minister, deputy PM
+
+
+def stop_reason(con, bill_id, day):
+    """Why a private bill was stopped, when the data shows it; otherwise None."""
+    inits = [r for r in db.all_of(con, "KNS_BillInitiator") if r["BillID"] == bill_id and r.get("IsInitiator")]
+    if not inits:
+        return None
+    def minister(pid):
+        return any(p["PersonID"] == pid and p["PositionID"] in MINISTER_POSITIONS and (p.get("StartDate") or "")[:10] <= day
+                   for p in _positions(con))
+    if all(minister(r["PersonID"]) for r in inits):
+        return ("minister", "יוזמי ההצעה מונו לשרים או לסגני שרים. לפי תקנון הכנסת, שר וסגן שר אינם רשאים להציע הצעות חוק פרטיות, "
+                            "והצעה שכל יוזמיה מונו לתפקידים כאלה נמחקת.")
+    return None
+
+
+_POS = {}
+
+
+def _positions(con):
+    if "rows" not in _POS:
+        _POS["rows"] = db.all_of(con, "KNS_PersonToPosition")
+    return _POS["rows"]
+
+
 def status_events(con, day, knesset, covered):
     """Status changes we observed ourselves (needs at least two syncs)."""
     out = []
@@ -167,7 +197,8 @@ def status_events(con, day, knesset, covered):
         if not rec or rec.get("KnessetNum") != knesset or (h["entity"], h["id"]) in covered:
             continue
         new = statuses.get(h["status_id"], h["status_id"])
-        out.append(dict(kind="status_change", importance=80 if h["status_id"] in FINAL else 30, date=day,
+        reason = stop_reason(con, h["id"], day) if h["status_id"] == 177 else None
+        out.append(dict(kind="status_change", reason=reason, importance=80 if h["status_id"] in FINAL else 30, date=day,
                         entity=h["entity"], entity_id=h["id"], title=f'{rec["Name"].strip()}: {new}',
                         facts={"from": statuses.get(h["prev_status_id"]), "to": new, "name": rec["Name"].strip()},
                         notes=["התאריך הוא מועד שבו המערכת זיהתה את השינוי, ולא בהכרח מועד ההחלטה."], sources=[]))

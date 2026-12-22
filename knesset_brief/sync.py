@@ -37,6 +37,7 @@ def plan(knesset, since):
         ("KNS_Agenda", {"filter": f"{k} and {lu}"}),
         ("KNS_Query", {"filter": f"{k} and {lu}"}),
         ("KNS_BillInitiator", {"filter": lu}),
+        ("KNS_PersonToPosition", {"filter": k}),  # small table: who is a minister, read whole each run
     ]
 
 
@@ -66,7 +67,27 @@ def run(con, since=None, log=print):
             totals[entity] = {"error": repr(e)[:200]}
         con.commit()
         log(f"{entity}: {totals[entity]}")
+    initiators_of_changed(con, log)
     return knesset, totals
+
+
+def initiators_of_changed(con, log=print):
+    """Initiators of bills whose status changed lately, so a stop can be explained."""
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).isoformat()
+    ids = [r[0] for r in con.execute("SELECT DISTINCT id FROM status_history WHERE entity='KNS_Bill' AND prev_status_id IS NOT NULL AND observed_at>=?", (since,))]
+    have = {r["BillID"] for r in db.all_of(con, "KNS_BillInitiator")}
+    missing = [i for i in ids if i not in have]
+    for n in range(0, len(missing), 40):
+        chunk = ",".join(str(i) for i in missing[n:n + 40])
+        try:
+            for r in fetch("KNS_BillInitiator", filter=f"BillID in ({chunk})"):
+                db.upsert(con, "KNS_BillInitiator", r)
+        except Exception as e:
+            log(f"initiators: {type(e).__name__}")
+            return
+    con.commit()
+    if missing:
+        log(f"initiators: fetched for {len(missing)} bills")
 
 
 def people(con, ids):

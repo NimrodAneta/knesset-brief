@@ -127,3 +127,5 @@ dialog::backdrop{background:rgba(5,7,10,.75)}
 .gctx{margin:.1em 0 .4em;font-size:.93em;color:var(--mut,#9aa4b2)}
 
 .box.reported{border-style:dashed}.rrow{padding:.5em 0;border-top:1px solid var(--line,#2a3140)}.rrow:first-of-type{border-top:0}.rrow b{display:block;margin:.25em 0}
+
+.blist{margin:.3em 0 .5em}.blist summary{cursor:pointer;color:var(--acc,#7aa2ff)}.blist ul{margin:.4em 0;padding-inline-start:1.2em;max-height:22em;overflow:auto}.blist li{margin:.2em 0;font-size:.93em}

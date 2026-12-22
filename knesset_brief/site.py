@@ -129,13 +129,38 @@ def card_for(con, ev):
         link = f'bill/{ev["entity_id"]}.html'
         if not ai:
             title = f'{f["name"]}: {f["to"]}'
-            summary = (f'מצב ההצעה במאגר הכנסת עודכן מ"{f["from"]}" ל"{f["to"]}". '
-                       "פרטי ההצבעה יתווספו כשהכנסת תפרסם אותם.")
+            summary = f'מצב ההצעה במאגר הכנסת עודכן מ"{f["from"]}" ל"{f["to"]}".'
+            if ev.get("reason"):
+                summary += " " + ev["reason"][1]
+            elif sid in (118,) or key in ("first", "second", "preliminary"):
+                summary += " פרטי ההצבעה יתווספו כשהכנסת תפרסם אותם."
     else:
-        stage, result, kind, group, topic, link = "הצבעה במליאה", f'{f["yes"]} בעד, {f["no"]} נגד', "", "מליאה", "", ""
+        stage, result, kind, group, topic, link = "הצבעה במליאה", f'{"אושרה" if ev.get("passed") else "לא אושרה"} · {f["yes"]} בעד, {f["no"]} נגד', "", "מליאה", "", ""
     return dict(title=title, summary=summary, ai=ai, stage=stage, result=result, ok=ev.get("passed", True),
                 kind=kind, group=group, topic=topic, link=link, notes=ev["notes"], has_detail=bool(s and s.get("detail")),
                 importance=ev["importance"])
+
+
+def grouped_status_cards(con, evs, at_least=3):
+    """Many bills reaching the same status on one day become one card with a list; a few stay separate."""
+    by = collections.defaultdict(list)
+    for e in evs:
+        by[(e["facts"]["to"], (e.get("reason") or (None, None))[0])].append(e)
+    out = []
+    for (to, why), group in by.items():
+        if len(group) < at_least:
+            out += [card_for(con, e) for e in group]
+            continue
+        first = card_for(con, group[0])
+        reason = group[0].get("reason")
+        summary = f'במאגר הכנסת עודכן מצבן של {len(group)} הצעות חוק ל"{to}".'
+        if reason:
+            summary += " " + reason[1].replace("יוזמי ההצעה", "יוזמי ההצעות").replace("והצעה שכל יוזמיה", "והצעה שכל יוזמיה")
+        else:
+            summary += " הכנסת לא פרסמה סיבה, והמערכת לא זיהתה סיבה משותפת בנתונים."
+        out.append(dict(first, title=f'{len(group)} הצעות חוק: {to}', summary=summary, ai=False, topic="", link="",
+                        has_detail=False, bills=[dict(name=e["facts"]["name"], link=f'bill/{e["entity_id"]}.html') for e in group]))
+    return out
 
 
 def days_with_activity(con, knesset):
@@ -197,7 +222,8 @@ def build(con, out="site"):
     archive = []
     for i, day in enumerate(days):
         evs = E.for_day(con, day)
-        cards = [card_for(con, e) for e in evs if e["kind"] in ("bill_vote", "plenum_vote", "plenum_session", "status_change")]
+        cards = [card_for(con, e) for e in evs if e["kind"] in ("bill_vote", "plenum_vote", "plenum_session")]
+        cards += grouped_status_cards(con, [e for e in evs if e["kind"] == "status_change"])
         sessions = [e for e in evs if e["kind"] == "committee_session" and not e["facts"]["cancelled"]]
         cancelled = [e for e in evs if e["kind"] == "committee_session" and e["facts"]["cancelled"]]
         published = [card_for(con, e) for e in evs if e["kind"] == "published"]
