@@ -11,9 +11,24 @@ from .odata import fetch
 OVERLAP = dt.timedelta(hours=6)
 
 
-def current_knesset():
-    rows = fetch("KNS_KnessetDates", filter="IsCurrent eq true")
-    return rows[0]["KnessetNum"]
+def current_knesset(con=None, log=print):
+    try:
+        rows = fetch("KNS_KnessetDates", filter="IsCurrent eq true")
+        return rows[0]["KnessetNum"]
+    except Exception as e:
+        # Do not let one blocked lookup kill the whole run: the Knesset number
+        # is already in the database from previous successful syncs, and the
+        # per-entity pulls below each fail (and retry next run) on their own,
+        # while the rest of the site can still build and publish.
+        if con is not None:
+            r = con.execute(
+                "SELECT max(json_extract(json, '$.KnessetNum')) FROM records "
+                "WHERE entity IN ('KNS_Committee', 'KNS_Bill', 'KNS_PersonToPosition')"
+            ).fetchone()
+            if r and r[0]:
+                log(f"current Knesset lookup failed ({e}); using {r[0]} from the database")
+                return int(r[0])
+        raise
 
 
 def _odt(s):
@@ -47,7 +62,7 @@ def last_ok(con, entity):
 
 
 def run(con, since=None, log=print):
-    knesset = current_knesset()
+    knesset = current_knesset(con, log)
     started = db.now()
     totals = {}
     for entity, params in plan(knesset, "X"):
